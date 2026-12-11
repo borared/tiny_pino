@@ -42,6 +42,23 @@ public class PlayerPickup : MonoBehaviour
     [Range(0f, 1f)] public float sfxVolume = 1f;
     private AudioSource audioSource;
 
+    [Header("Throw item")]
+    [SerializeField] private TrajectoryPreview trajectory;
+    [Tooltip("The Main Camera. Leave empty to use Camera.main.")]
+    [SerializeField] private Transform aimCamera;
+    [SerializeField] private float minThrowSpeed = 4f;
+    [SerializeField] private float maxThrowSpeed = 12f;
+    [Tooltip("Tilts the throw above where the camera looks, so it makes an arc.")]
+    [SerializeField] private float throwUpAngle = 15f;
+    [SerializeField] private float maxThrowAngle = 50f;
+    [SerializeField] private float minThrowAngle = -10f;
+    [Tooltip("Seconds of holding to reach full power.")]
+    [SerializeField] private float chargeTime = 1f;
+    public AudioClip throwSFX;
+    public bool IsAimingThrow => chargingThrow;
+    private bool chargingThrow;
+    private float throwCharge;
+
     void Start()
     {
         ropePlayer = GetComponent<PlayerController>();
@@ -54,6 +71,9 @@ public class PlayerPickup : MonoBehaviour
 
         audioSource.playOnAwake = false;
         audioSource.spatialBlend = 0f; // 2D crisp sound effect
+        
+        if (aimCamera == null && Camera.main != null)
+            aimCamera = Camera.main.transform;
     }
 
     void Update()
@@ -69,7 +89,7 @@ public class PlayerPickup : MonoBehaviour
         if (!holdingBox)
             FindNearestBox();
 
-        bool nearBox = box != null;
+        bool nearBox = box != null;                
 
         InteractionOutline nextOutline = null;
 
@@ -85,13 +105,20 @@ public class PlayerPickup : MonoBehaviour
             prompt.gameObject.SetActive(holdingBox || nearSwitch || nearBox);
 
             if (holdingBox)
-                prompt.text = "Press F to drop";
+                prompt.text = "Press F to drop, hold Click or G to throw";
             else if (nearSwitch)
                 prompt.text = fanSwitch.IsOn
                     ? "Press F to turn off switch"
                     : "Press F to turn on switch";
             else
                 prompt.text = "Press F to pick up";
+        }
+
+        if (holdingBox)
+        {
+            HandleThrowInput();
+            if (!holdingBox) // the box was just thrown
+                return;
         }
 
         Keyboard keyboard = Keyboard.current;
@@ -154,8 +181,6 @@ public class PlayerPickup : MonoBehaviour
         box.detectCollisions = true;
         box.useGravity = false;
 
-        box.GetComponent<BoxImpactPhysics>()?.CancelEffect();
-
         box.linearVelocity = Vector3.zero;
         box.angularVelocity = Vector3.zero;
         box.constraints = RigidbodyConstraints.FreezeRotation;
@@ -213,9 +238,14 @@ public class PlayerPickup : MonoBehaviour
         return Vector3.forward * Mathf.Sign(direction.z);
     }
 
-    void DropBox()
+    void DropBox(bool playSound = true)
     {
-        if (holdingBox && dropBoxSFX != null && audioSource != null)
+        chargingThrow = false;
+        throwCharge = 0f;
+        if (trajectory != null)
+            trajectory.Hide();
+
+        if (playSound && holdingBox && dropBoxSFX != null && audioSource != null)
         {
             audioSource.PlayOneShot(dropBoxSFX, sfxVolume);
         }
@@ -234,7 +264,6 @@ public class PlayerPickup : MonoBehaviour
             box.useGravity = true;
             box.constraints = originalConstraints;
             box.linearVelocity = Vector3.zero;
-            box.GetComponent<BoxImpactPhysics>()?.BeginDrop();
             box.angularVelocity = Vector3.zero;
         }
 
@@ -347,4 +376,62 @@ public class PlayerPickup : MonoBehaviour
 
         return nearest;
     }
+
+        private void HandleThrowInput()
+    {
+        Mouse mouse = Mouse.current;
+        Keyboard keyboard = Keyboard.current;
+
+        // Only while the cursor is locked, so the click that locks it doesn't start a throw
+        bool throwHeld = Cursor.lockState == CursorLockMode.Locked &&
+            ((mouse != null && mouse.leftButton.isPressed) ||
+             (keyboard != null && keyboard.gKey.isPressed));
+
+        if (throwHeld)
+        {
+            chargingThrow = true;
+            throwCharge = Mathf.Min(1f, throwCharge + Time.deltaTime / chargeTime);
+
+            if (trajectory != null)
+                trajectory.Show(box, ThrowVelocity());
+        }
+        else if (chargingThrow)
+        {
+            ThrowBox(); // button released
+        }
+    }
+
+    private void ThrowBox()
+    {
+        Rigidbody thrown = box;
+        Vector3 velocity = ThrowVelocity(); // read before DropBox resets the charge
+
+        DropBox(false); // gives back gravity, rotation and collisions
+
+        if (thrown == null)
+            return;
+
+        thrown.linearVelocity = velocity;
+
+        if (throwSFX != null && audioSource != null)
+            audioSource.PlayOneShot(throwSFX, sfxVolume);
+    }
+
+    private Vector3 ThrowVelocity()
+    {
+        Transform aim = aimCamera != null ? aimCamera : transform;
+
+        // Split the camera direction into "which way" (flat) and "how high" (pitch)
+        Vector3 flat = Vector3.ProjectOnPlane(aim.forward, Vector3.up).normalized;
+        Vector3 flatRight = Vector3.Cross(Vector3.up, flat);
+        float cameraPitch = Mathf.Asin(Mathf.Clamp(aim.forward.y, -1f, 1f)) * Mathf.Rad2Deg;
+
+        // Add the upward tilt, then keep it within the allowed range
+        float angle = Mathf.Clamp(cameraPitch + throwUpAngle, minThrowAngle, maxThrowAngle);
+
+        Vector3 direction = Quaternion.AngleAxis(-angle, flatRight) * flat;
+        return direction * Mathf.Lerp(minThrowSpeed, maxThrowSpeed, throwCharge);
+    }
+
+
 }
