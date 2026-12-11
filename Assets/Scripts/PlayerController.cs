@@ -209,6 +209,9 @@ public class PlayerController : MonoBehaviour
 
         bool standingOnFan = touchedFanBelow && controller.isGrounded && verticalVelocity <= 0f;
 
+        if (standingOnFan)
+            ObjectiveNote.Complete(ObjectiveStep.RideFan);
+
         if (fanRotation != null && (standingOnFan || jumpingWithFan))
         {
             Vector3 newPosition = fanRotation.TransformPoint(fanLocalPosition);
@@ -478,6 +481,9 @@ public class PlayerController : MonoBehaviour
         {
             groundNormal = hit.normal;
             activeSlipperyStick = hit.collider.GetComponentInParent<SlipperyStick>();
+
+            if (controller.isGrounded)
+                ObjectiveNote.ReportGround(hit.collider, transform.position);
         }
     }
 

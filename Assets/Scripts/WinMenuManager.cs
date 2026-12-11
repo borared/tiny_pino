@@ -17,6 +17,8 @@ public class WinMenuManager : MonoBehaviour
         if (hitCollider != goalCollider || menuPanel == null || menuPanel.activeSelf)
             return;
 
+        ObjectiveNote.Complete(ObjectiveStep.ReachVent);
+
         if (playerController != null)
             playerController.enabled = false;
 
