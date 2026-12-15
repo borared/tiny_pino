@@ -323,8 +323,34 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 73391f47699660143b8a0960f57e799a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1141857810}
   m_SourcePrefab: {fileID: 100100000, guid: 73391f47699660143b8a0960f57e799a, type: 3}
+--- !u!1 &964619991 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 73391f47699660143b8a0960f57e799a, type: 3}
+  m_PrefabInstance: {fileID: 46454768}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1141857810
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 964619991}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8ea73c7906a4e779947f9f81765a74f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PullableToy
+  dragSpeedMultiplier: 0.4
+  turnSpeed: 45
+  releaseDistance: 0
+  mass: 50
+  grabSFX: {fileID: 0}
+  sfxVolume: 1
 --- !u!1001 &50091844
 PrefabInstance:
   m_ObjectHideFlags: 0

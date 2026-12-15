@@ -37,6 +37,12 @@ public class PlayerController : MonoBehaviour
     public Transform visualModel;
     public float rotationSpeed = 12f;
 
+    // Set while dragging a toy: the body keeps facing it, walking slows down,
+    // and Pino can't step closer to it than HoldDistance (0 = no limit).
+    public Transform FaceTarget { get; set; }
+    public float HoldDistance { get; set; }
+    public float SpeedMultiplier { get; set; } = 1f;
+
     [Header("Leg Animation (Walking)")]
     public Transform leftLeg;
     public Transform rightLeg;
@@ -176,7 +182,8 @@ public class PlayerController : MonoBehaviour
         }
 
         //horizontal movement relative to the player's facing direction.
-        Vector3 movement = walkDirection * speed;
+        Vector3 movement = walkDirection * speed * SpeedMultiplier;
+        movement = KeepHoldDistance(movement);
 
         // Apply slippery surface balance and deflection physics
         if (activeSlipperyStick != null && controller.isGrounded)
@@ -244,6 +251,29 @@ public class PlayerController : MonoBehaviour
         HandleBodyRotationAndLegs(direction);
     }
 
+    // While towing, drop the part of the walk that would bring Pino closer than HoldDistance
+    // to the toy; walking away from it or around it still works.
+    private Vector3 KeepHoldDistance(Vector3 movement)
+    {
+        if (FaceTarget == null || HoldDistance <= 0f)
+            return movement;
+
+        Vector3 toTarget = FaceTarget.position - transform.position;
+        toTarget.y = 0f;
+        float distance = toTarget.magnitude;
+        if (distance < 0.0001f)
+            return movement;
+
+        Vector3 direction = toTarget / distance;
+        float toward = Vector3.Dot(movement, direction);
+        float allowed = Mathf.Max(0f, (distance - HoldDistance) / Time.deltaTime);
+
+        if (toward > allowed)
+            movement -= direction * (toward - allowed);
+
+        return movement;
+    }
+
     private CollisionFlags MovePlayer(Vector3 displacement)
     {
         boxPushCandidates.Clear();
@@ -270,9 +300,10 @@ public class PlayerController : MonoBehaviour
         bool isMoving = inputDirection.sqrMagnitude > 0.01f && controller.isGrounded && !IsHoldingRope;
 
         // 1. Rotate visual body towards movement direction (Free camera / non-shiftlock)
-        if (visualModel != null && walkDirection.sqrMagnitude > 0.01f)
+        Vector3 facing = FaceTarget != null ? FaceTarget.position - transform.position : walkDirection;
+        if (visualModel != null && (FaceTarget != null || walkDirection.sqrMagnitude > 0.01f))
         {
-            Vector3 lookDir = new Vector3(walkDirection.x, 0f, walkDirection.z).normalized;
+            Vector3 lookDir = new Vector3(facing.x, 0f, facing.z).normalized;
             if (lookDir.sqrMagnitude > 0.001f)
             {
                 Quaternion targetRot = Quaternion.LookRotation(lookDir, Vector3.up);
@@ -282,7 +313,8 @@ public class PlayerController : MonoBehaviour
 
         // 2. Procedural leg & arm animation (Walking, Jumping & Box Carry)
         bool animateJump = jumpedFromGround && !controller.isGrounded;
-        bool carryingBox = playerPickup != null && playerPickup.IsHoldingBox;
+        // Dragging a toy uses the same arms-forward pose as carrying a box.
+        bool carryingBox = playerPickup != null && (playerPickup.IsHoldingBox || playerPickup.IsDraggingToy);
 
         if (!animateJump || carryingBox)
             jumpArmRaiseProgress = 0f;
