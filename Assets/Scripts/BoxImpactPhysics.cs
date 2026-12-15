@@ -1,11 +1,15 @@
 using System.Collections.Generic;
 using Unity.Collections;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
 public class BoxImpactPhysics : MonoBehaviour
 {
-    [SerializeField] private float dropGravity = 45f;
+    // Same pull going up and coming down, so thrown boxes don't hang at the top.
+    [Tooltip("Downward acceleration on this box. The throw preview reads it from here.")]
+    [FormerlySerializedAs("dropGravity")]
+    [SerializeField, Min(0f)] private float boxGravity = 45f;
 
     private static readonly HashSet<int> BoxColliders = new HashSet<int>();
     private static readonly Dictionary<int, HashSet<int>> CarriedBoxContacts = new();
@@ -13,8 +17,6 @@ public class BoxImpactPhysics : MonoBehaviour
     private Rigidbody body;
     private BoxCollider boxCollider;
     private int colliderId;
-    private bool dropping;
-    private bool supported;
 
     private void Awake()
     {
@@ -173,47 +175,14 @@ public class BoxImpactPhysics : MonoBehaviour
         }
     }
 
-    public void BeginDrop()
-    {
-        CancelEffect();
-        dropping = true;
-    }
-
-    public void CancelEffect()
-    {
-        dropping = false;
-        supported = false;
-    }
+    public float Gravity => boxGravity;
 
     private void FixedUpdate()
     {
-        if (supported)
-        {
-            dropping = false;
-        }
-        else if (body.useGravity && !body.isKinematic &&
-                 (dropping || body.linearVelocity.y < -0.1f))
-        {
-            body.AddForce(Vector3.down * dropGravity - Physics.gravity,
-                          ForceMode.Acceleration);
-        }
+        if (!body.useGravity || body.isKinematic)
+            return;
 
-        // Enter/Stay renew support after the next physics simulation.
-        supported = false;
-    }
-
-    private void OnCollisionEnter(Collision hit) => HandleContact(hit);
-    private void OnCollisionStay(Collision hit) => HandleContact(hit);
-
-    private void HandleContact(Collision hit)
-    {
-        for (int i = 0; i < hit.contactCount; i++)
-        {
-            if (hit.GetContact(i).normal.y > 0.5f)
-            {
-                supported = true;
-                return;
-            }
-        }
+        // Physics already applies Physics.gravity; add only the difference.
+        body.AddForce(Vector3.down * boxGravity - Physics.gravity, ForceMode.Acceleration);
     }
 }

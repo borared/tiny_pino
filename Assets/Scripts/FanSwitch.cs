@@ -68,6 +68,9 @@ public class FanSwitch : MonoBehaviour
 
         fan.IsPowered = turnOn;
 
+        if (turnOn)
+            ObjectiveNote.Complete(ObjectiveStep.TurnOnFan);
+
         if (switchSFX != null)
         {
             EnsureAudioSource();
