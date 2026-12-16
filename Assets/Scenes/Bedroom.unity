@@ -6341,13 +6341,13 @@ PrefabInstance:
       addedObject: {fileID: 625436681}
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 22c18ba4b36eb4e46b4000bd605cc700, type: 3}
       insertIndex: -1
+      addedObject: {fileID: 625436687}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 22c18ba4b36eb4e46b4000bd605cc700, type: 3}
+      insertIndex: -1
       addedObject: {fileID: 625436682}
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 22c18ba4b36eb4e46b4000bd605cc700, type: 3}
       insertIndex: -1
       addedObject: {fileID: 625436683}
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 22c18ba4b36eb4e46b4000bd605cc700, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 625436684}
   m_SourcePrefab: {fileID: 100100000, guid: 22c18ba4b36eb4e46b4000bd605cc700, type: 3}
 --- !u!1 &625436679 stripped
 GameObject:
@@ -6394,19 +6394,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoxImpactPhysics
   boxGravity: 160
---- !u!114 &625436684
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 625436679}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2f0952ba377342d486c593816ee5db22, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CarryUpright
-  upAxis: {x: -1, y: 0, z: 0}
 --- !u!65 &625436682
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -6428,6 +6415,19 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 3.171928, y: 0.507087, z: 0.507086}
   m_Center: {x: -0.826605, y: 0.204502, z: 0.000403}
+--- !u!114 &625436687
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 625436679}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f0952ba377342d486c593816ee5db22, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CarryUpright
+  upAxis: {x: -1, y: 0, z: 0}
 --- !u!1001 &630570638
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -18658,7 +18658,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FallDeath
   lethalFallDistance: 80
+  voidDeathHeight: -10
   loseMenu: {fileID: 841420562}
+  checkpointSpawnOffset: 0.1
   deathSFX: {fileID: 8300000, guid: b2745c0d09f879745aa29cc1370dbef9, type: 3}
   sfxVolume: 1
 --- !u!64 &1499252175
