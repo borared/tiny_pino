@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Manages starting the game, quitting, freezing/unfreezing player controls,
@@ -25,6 +26,17 @@ public class MainMenuManager : MonoBehaviour
     private static void ResetStartImmediatelyScene()
     {
         startImmediatelyScenePath = null;
+        SceneManager.sceneLoaded -= ForgetStartImmediately;
+        SceneManager.sceneLoaded += ForgetStartImmediately;
+    }
+
+    // Menus that are active when a scene loads have read the flag by now (their Awake runs first).
+    // Clear it, so a menu switched on later (like the lose menu after a death) doesn't
+    // start the game behind it and re-enable a dead player.
+    private static void ForgetStartImmediately(Scene scene, LoadSceneMode mode)
+    {
+        if (startImmediatelyScenePath == scene.path)
+            startImmediatelyScenePath = null;
     }
 
     internal static void StartImmediatelyOnReload(string scenePath)

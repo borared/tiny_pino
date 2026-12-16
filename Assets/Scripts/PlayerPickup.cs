@@ -34,6 +34,10 @@ public class PlayerPickup : MonoBehaviour
     [SerializeField] private FanSwitch fanSwitch;
     [SerializeField] private float switchDistance = 12f;
 
+    //pullable toy
+    private PullableToy draggedToy;
+    public bool IsDraggingToy => draggedToy != null && draggedToy.IsGrabbed;
+
     [Header("Audio SFX")]
     [Tooltip("Sound played when picking up a box.")]
     public AudioClip pickupBoxSFX;
@@ -81,20 +85,42 @@ public class PlayerPickup : MonoBehaviour
         if (Time.timeScale == 0f)
             return;
 
+        // While dragging a toy, F only lets go of it.
+        if (IsDraggingToy)
+        {
+            SetOutline(null);
+            if (prompt != null)
+            {
+                prompt.gameObject.SetActive(true);
+                prompt.text = "Walk to drag, press F to let go";
+            }
+
+            Keyboard dragKeyboard = Keyboard.current;
+            if (dragKeyboard != null && dragKeyboard.fKey.wasPressedThisFrame)
+                draggedToy.Release();
+            return;
+        }
+
         if (TryHandleRope())
             return;
         bool nearSwitch = !holdingBox && fanSwitch != null &&
             fanSwitch.IsInRange(transform.position, switchDistance);
 
+        PullableToy nearToy = !holdingBox && !nearSwitch
+            ? PullableToy.FindNearest(transform.position, pickupDistance)
+            : null;
+
         if (!holdingBox)
             FindNearestBox();
 
-        bool nearBox = box != null;                
+        bool nearBox = box != null;
 
         InteractionOutline nextOutline = null;
 
         if (nearSwitch)
             nextOutline = fanSwitch.GetComponent<InteractionOutline>();
+        else if (nearToy != null)
+            nextOutline = nearToy.GetComponent<InteractionOutline>();
         else if (!holdingBox && nearBox)
             nextOutline = box.GetComponent<InteractionOutline>();
 
@@ -102,7 +128,7 @@ public class PlayerPickup : MonoBehaviour
 
         if (prompt != null)
         {
-            prompt.gameObject.SetActive(holdingBox || nearSwitch || nearBox);
+            prompt.gameObject.SetActive(holdingBox || nearSwitch || nearToy != null || nearBox);
 
             if (holdingBox)
                 prompt.text = "Press F to drop, hold Click or G to throw";
@@ -110,6 +136,8 @@ public class PlayerPickup : MonoBehaviour
                 prompt.text = fanSwitch.IsOn
                     ? "Press F to turn off switch"
                     : "Press F to turn on switch";
+            else if (nearToy != null)
+                prompt.text = "Press F to grab";
             else
                 prompt.text = "Press F to pick up";
         }
@@ -129,6 +157,11 @@ public class PlayerPickup : MonoBehaviour
             DropBox();
         else if (nearSwitch)
             fanSwitch.Toggle();
+        else if (nearToy != null)
+        {
+            draggedToy = nearToy;
+            nearToy.Grab(ropePlayer);
+        }
         else if (nearBox)
             PickUpBox();
     }
@@ -325,6 +358,12 @@ public class PlayerPickup : MonoBehaviour
 
     private void OnDisable()
     {
+        if (IsDraggingToy)
+        {
+            draggedToy.Release();
+            draggedToy = null;
+        }
+
         if (holdingBox)
             DropBox(false);
 
