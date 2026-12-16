@@ -37,6 +37,7 @@ public class MouseLook : MonoBehaviour
 
     private float pitch;
     private Vector3 defaultCameraLocalPos;
+    private Quaternion defaultCameraLocalRot = Quaternion.identity;
     private Vector3 localDirection;
     private float defaultDistance;
     private float currentDistance;
@@ -57,6 +58,7 @@ public class MouseLook : MonoBehaviour
         if (cameraTransform != null)
         {
             defaultCameraLocalPos = cameraTransform.localPosition;
+            defaultCameraLocalRot = cameraTransform.localRotation;
             defaultDistance = defaultCameraLocalPos.magnitude;
             localDirection = defaultDistance > 0.001f ? defaultCameraLocalPos.normalized : Vector3.back;
             currentDistance = defaultDistance;
@@ -235,6 +237,21 @@ public class MouseLook : MonoBehaviour
         currentDistance = Mathf.Lerp(currentDistance, targetLocalDist, Time.deltaTime * lerpFactor);
 
         cameraTransform.localPosition = localDirection * currentDistance;
+    }
+
+    public void ResetLook()
+    {
+        pitch = 0f;
+        aimBlend = 0f;
+        currentDistance = defaultDistance;
+        transform.localPosition = defaultPivotLocalPos;
+        transform.localRotation = Quaternion.identity;
+
+        if (cameraTransform != null)
+        {
+            cameraTransform.localPosition = defaultCameraLocalPos;
+            cameraTransform.localRotation = defaultCameraLocalRot;
+        }
     }
 }
 

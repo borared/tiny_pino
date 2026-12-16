@@ -590,4 +590,32 @@ public class PlayerController : MonoBehaviour
         jumpingWithFan = false;
         touchedFanBelow = false;
     }
+
+    public void ResetMovementState()
+    {
+        verticalVelocity = 0f;
+        slipVelocity = Vector3.zero;
+        activeSlipperyStick = null;
+        groundNormal = Vector3.up;
+        walkDirection = Vector3.zero;
+        jumpedFromGround = false;
+        jumpArmRaiseProgress = 0f;
+        jumpingWithFan = false;
+        touchedFanBelow = false;
+        heldRopePath = null;
+        grabAgainAt = 0f;
+        legCycleTime = 0f;
+        FaceTarget = null;
+        HoldDistance = 0f;
+        SpeedMultiplier = 1f;
+
+        if (leftLeg != null)
+            leftLeg.localRotation = initialLeftLegRot;
+        if (rightLeg != null)
+            rightLeg.localRotation = initialRightLegRot;
+        if (leftHand != null)
+            SetLeftHandPose(initialLeftHandRot);
+        if (rightHand != null)
+            rightHand.localRotation = initialRightHandRot;
+    }
 }
