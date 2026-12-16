@@ -326,7 +326,14 @@ public class PlayerPickup : MonoBehaviour
     private void OnDisable()
     {
         if (holdingBox)
-            DropBox();
+            DropBox(false);
+
+        chargingThrow = false;
+        throwCharge = 0f;
+        if (trajectory != null)
+            trajectory.Hide();
+        if (prompt != null)
+            prompt.gameObject.SetActive(false);
 
         SetOutline(null);
     }
