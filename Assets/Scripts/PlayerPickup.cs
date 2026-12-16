@@ -11,6 +11,8 @@ public class PlayerPickup : MonoBehaviour
 
     //box pick up
     private Rigidbody box;
+    // How far the box found by FindNearestBox is from Pino.
+    private float boxDistance;
     public Transform holdPoint;
     public TMP_Text prompt;
     public float pickupDistance = 3f;
@@ -113,6 +115,15 @@ public class PlayerPickup : MonoBehaviour
         if (!holdingBox)
             FindNearestBox();
 
+        // A toy and an item both in reach: use whichever is closer.
+        if (nearToy != null && !holdingBox && box != null)
+        {
+            if (boxDistance < nearToy.DistanceTo(transform.position))
+                nearToy = null;
+            else
+                box = null;
+        }
+
         bool nearBox = box != null;
 
         InteractionOutline nextOutline = null;
@@ -205,9 +216,21 @@ public class PlayerPickup : MonoBehaviour
 
         // Imported boxes can use a different local axis for their top face.
         Quaternion worldToBox = Quaternion.Inverse(box.rotation);
-        Vector3 localUp = ClosestBoxAxis(worldToBox * Vector3.up);
-        Vector3 localSide = Vector3.ProjectOnPlane(worldToBox * DirectionToPlayer(), localUp);
-        Vector3 localFace = ClosestBoxAxis(localSide);
+        Vector3 localFace, localUp;
+        if (box.TryGetComponent(out CarryUpright upright))
+        {
+            // Stood up on its chosen axis, still turned the way it was lying.
+            localUp = upright.LocalUp;
+            localFace = Vector3.ProjectOnPlane(worldToBox * DirectionToPlayer(), localUp);
+            if (localFace.sqrMagnitude < 0.0001f)
+                localFace = Vector3.ProjectOnPlane(Mathf.Abs(localUp.z) < 0.9f ? Vector3.forward : Vector3.right, localUp);
+        }
+        else
+        {
+            localUp = ClosestBoxAxis(worldToBox * Vector3.up);
+            Vector3 localSide = Vector3.ProjectOnPlane(worldToBox * DirectionToPlayer(), localUp);
+            localFace = ClosestBoxAxis(localSide);
+        }
         heldFaceToBoxRotation = Quaternion.Inverse(Quaternion.LookRotation(localFace, localUp));
 
         box.isKinematic = false;
@@ -340,6 +363,8 @@ public class PlayerPickup : MonoBehaviour
                 box = body;
             }
         }
+
+        boxDistance = closestDistance;
     }
 
     private void SetOutline(InteractionOutline next)

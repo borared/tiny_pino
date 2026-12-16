@@ -1,15 +1,46 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// A heavy toy Pino can grab and tow, e.g. to pull it away from what it hides.
 /// Press F near it to grab it (see PlayerPickup), press F again to let go.
 /// It tows like a trailer: it only follows when Pino pulls away (never gets pushed),
 /// swings round slowly when Pino turns, and physics stops it at walls and furniture.
+/// Either tag an object "Pullable" (it gets this script with default settings when the scene loads),
+/// or add this script yourself to change its settings.
 /// </summary>
 public class PullableToy : MonoBehaviour
 {
+    public const string Tag = "Pullable";
+
     private static readonly List<PullableToy> toys = new();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void WatchScenes()
+    {
+        SceneManager.sceneLoaded -= MakeTaggedObjectsPullable;
+        SceneManager.sceneLoaded += MakeTaggedObjectsPullable;
+    }
+
+    private static void MakeTaggedObjectsPullable(Scene scene, LoadSceneMode mode)
+    {
+        GameObject[] tagged;
+        try
+        {
+            tagged = GameObject.FindGameObjectsWithTag(Tag);
+        }
+        catch (UnityException)
+        {
+            return; // The tag isn't in this project's tag list.
+        }
+
+        foreach (GameObject toy in tagged)
+        {
+            if (toy.scene == scene && toy.GetComponent<PullableToy>() == null)
+                toy.AddComponent<PullableToy>();
+        }
+    }
 
     [Tooltip("How fast Pino walks while towing, compared to normal.")]
     [SerializeField, Range(0.1f, 1f)] private float dragSpeedMultiplier = 0.4f;
@@ -91,7 +122,7 @@ public class PullableToy : MonoBehaviour
             if (!toy.CanGrab || toy.toyCollider == null)
                 continue;
 
-            float distance = Vector3.Distance(position, toy.toyCollider.bounds.ClosestPoint(position));
+            float distance = toy.DistanceTo(position);
             if (distance <= closest)
             {
                 closest = distance;
@@ -100,6 +131,15 @@ public class PullableToy : MonoBehaviour
         }
 
         return nearest;
+    }
+
+    /// <summary>Distance from a point to the toy's actual shape (not its bounding box, which a tilted toy makes much bigger).</summary>
+    public float DistanceTo(Vector3 position)
+    {
+        if (toyCollider == null)
+            return float.PositiveInfinity;
+
+        return Vector3.Distance(position, toyCollider.ClosestPoint(position));
     }
 
     public void Grab(PlayerController player)
