@@ -35,7 +35,7 @@ public class PauseMenuManager : MonoBehaviour
             return;
 
         // Esc closes the unscrew pop-up instead of pausing.
-        if (ScrewMinigame.IsOpen)
+        if (ScrewMinigame.IsOpen || InspectablePicture.IsOpen)
             return;
 
         if (isPaused)

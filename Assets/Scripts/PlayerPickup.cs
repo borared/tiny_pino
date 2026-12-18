@@ -45,6 +45,11 @@ public class PlayerPickup : MonoBehaviour
              "Keep it bigger than Screw Reach.")]
     [SerializeField, Min(0f)] private float screwCancelReach = 9f;
     private CharacterController pinoBody;
+
+    //picture to look at
+    [Tooltip("How close Pino must be to an InspectablePicture (like the hint photo on the bed) to look at it with E, " +
+             "measured from the edge of Pino's body.")]
+    [SerializeField, Min(0f)] private float inspectReach = 4f;
     private float lastStandingTime = float.NegativeInfinity;
     // Set while the unscrew minigame is open, so a click still held when it closes doesn't throw the screwdriver.
     private bool blockThrowUntilRelease;
@@ -103,7 +108,7 @@ public class PlayerPickup : MonoBehaviour
             return;
 
         // The unscrew pop-up takes over the mouse and keyboard; the carried screwdriver keeps following (FixedUpdate).
-        if (ScrewMinigame.IsOpen)
+        if (ScrewMinigame.IsOpen || InspectablePicture.IsOpen)
         {
             SetOutline(null);
             if (prompt != null)
@@ -160,6 +165,10 @@ public class PlayerPickup : MonoBehaviour
         bool canUnscrew = nearScrew != null && HoldingScrewdriver && standing;
         // Near a screw with nothing else to do here: tell the player what they need.
         bool needScrewdriver = nearScrew != null && !holdingBox && !nearSwitch && nearToy == null && !nearBox;
+        // E looks at a nearby picture, unless E is needed for a screw.
+        InspectablePicture nearPicture = !canUnscrew
+            ? InspectablePicture.FindNearest(ClosestPointOnPino, inspectReach)
+            : null;
 
         InteractionOutline nextOutline = null;
 
@@ -171,12 +180,15 @@ public class PlayerPickup : MonoBehaviour
             nextOutline = nearToy.GetComponent<InteractionOutline>();
         else if (!holdingBox && nearBox)
             nextOutline = box.GetComponent<InteractionOutline>();
+        else if (nearPicture != null)
+            nextOutline = nearPicture.GetComponent<InteractionOutline>();
 
         SetOutline(nextOutline);
 
         if (prompt != null)
         {
-            prompt.gameObject.SetActive(holdingBox || nearSwitch || nearToy != null || nearBox || needScrewdriver);
+            bool otherPrompt = holdingBox || nearSwitch || nearToy != null || nearBox || needScrewdriver;
+            prompt.gameObject.SetActive(otherPrompt || nearPicture != null);
 
             if (canUnscrew)
                 prompt.text = "Press E to unscrew, F to drop";
@@ -192,6 +204,20 @@ public class PlayerPickup : MonoBehaviour
                 prompt.text = "Press F to grab";
             else
                 prompt.text = "Press F to pick up";
+
+            if (nearPicture != null)
+                prompt.text = otherPrompt
+                    ? "Press E to look at the picture\n" + prompt.text
+                    : "Press E to look at the picture";
+        }
+
+        if (nearPicture != null && !chargingThrow && Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
+        {
+            SetOutline(null);
+            if (prompt != null)
+                prompt.gameObject.SetActive(false);
+            nearPicture.Open();
+            return;
         }
 
         if (canUnscrew && !chargingThrow && Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
