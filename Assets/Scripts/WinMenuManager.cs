@@ -12,6 +12,10 @@ public class WinMenuManager : MonoBehaviour
     [Header("Win Condition")]
     [SerializeField] private Collider goalCollider;
 
+    [Header("Win Menu")]
+    [Tooltip("Seconds the screen takes to fade to black before the win menu (e.g. To Be Continued) shows. 0 shows it at once.")]
+    [SerializeField, Min(0f)] private float menuFadeSeconds = 2f;
+
     [Header("Next Level")]
     [Tooltip("Scene to go to when the goal is reached, e.g. Bedroom. The screen fades to black first. Leave empty to show the win menu instead.")]
     [SerializeField] private string nextScene = "";
@@ -46,8 +50,22 @@ public class WinMenuManager : MonoBehaviour
             return;
         }
 
+        if (menuFadeSeconds > 0f)
+            SceneFader.FadeToBlack(menuFadeSeconds, ShowMenu);
+        else
+            ShowMenu();
+    }
+
+    private void ShowMenu()
+    {
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+        PlayAgainButton.AttachTo(menuPanel);
         menuPanel.SetActive(true);
+
+        // Above the black screen and every other menu.
+        Canvas canvas = menuPanel.GetComponentInParent<Canvas>();
+        if (canvas != null)
+            canvas.rootCanvas.sortingOrder = short.MaxValue;
     }
 }

@@ -6528,6 +6528,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fb8e45bd21b0091409bd10d4611fd639, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Screwdriver
+  tipAxis: {x: -1, y: 0, z: 0}
 --- !u!1001 &630570638
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -17518,7 +17519,7 @@ Transform:
   m_GameObject: {fileID: 1377667007}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: -855.7, y: 5.2, z: 509.1}
+  m_LocalPosition: {x: -840.9, y: 5.2, z: 524.9}
   m_LocalScale: {x: 39.995316, y: 39.995316, z: 39.995316}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -24349,6 +24350,75 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.010000199, y: 0.11999989, z: 0.21000005}
   m_Center: {x: 0.24007644, y: 0.02131426, z: 0.008705974}
+--- !u!1001 &1916151793
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 6320466639615788592, guid: 7edf92133c1e43a48baf10b0a69795e8, type: 3}
+      propertyPath: m_Name
+      value: Shading (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 7321895442739795078, guid: 7edf92133c1e43a48baf10b0a69795e8, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.61994
+      objectReference: {fileID: 0}
+    - target: {fileID: 7321895442739795078, guid: 7edf92133c1e43a48baf10b0a69795e8, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.61994
+      objectReference: {fileID: 0}
+    - target: {fileID: 7321895442739795078, guid: 7edf92133c1e43a48baf10b0a69795e8, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.61994
+      objectReference: {fileID: 0}
+    - target: {fileID: 7321895442739795078, guid: 7edf92133c1e43a48baf10b0a69795e8, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -742.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7321895442739795078, guid: 7edf92133c1e43a48baf10b0a69795e8, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -76.81
+      objectReference: {fileID: 0}
+    - target: {fileID: 7321895442739795078, guid: 7edf92133c1e43a48baf10b0a69795e8, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 701.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 7321895442739795078, guid: 7edf92133c1e43a48baf10b0a69795e8, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 7321895442739795078, guid: 7edf92133c1e43a48baf10b0a69795e8, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7321895442739795078, guid: 7edf92133c1e43a48baf10b0a69795e8, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 7321895442739795078, guid: 7edf92133c1e43a48baf10b0a69795e8, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7321895442739795078, guid: 7edf92133c1e43a48baf10b0a69795e8, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7321895442739795078, guid: 7edf92133c1e43a48baf10b0a69795e8, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: -90
+      objectReference: {fileID: 0}
+    - target: {fileID: 7321895442739795078, guid: 7edf92133c1e43a48baf10b0a69795e8, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 7edf92133c1e43a48baf10b0a69795e8, type: 3}
 --- !u!64 &1922861031
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -26468,7 +26538,8 @@ MonoBehaviour:
   menuPanel: {fileID: 962971926}
   playerController: {fileID: 1494712156}
   mouseLook: {fileID: 1701416991}
-  goalCollider: {fileID: 0}
+  goalCollider: {fileID: 1377667008}
+  menuFadeSeconds: 2
   nextScene: 
   fadeOutSeconds: 2.5
   fadeInSeconds: 1.5
@@ -27130,3 +27201,4 @@ SceneRoots:
   - {fileID: 619810569}
   - {fileID: 460981866}
   - {fileID: 1377667011}
+  - {fileID: 1916151793}
