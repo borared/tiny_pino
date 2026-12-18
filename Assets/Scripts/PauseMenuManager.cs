@@ -34,6 +34,10 @@ public class PauseMenuManager : MonoBehaviour
         if (Keyboard.current?.escapeKey.wasPressedThisFrame != true)
             return;
 
+        // Esc closes the unscrew pop-up instead of pausing.
+        if (ScrewMinigame.IsOpen)
+            return;
+
         if (isPaused)
             ContinueGame();
         else if (playerController.isActiveAndEnabled && mouseLook.isActiveAndEnabled)

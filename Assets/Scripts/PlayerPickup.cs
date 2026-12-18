@@ -36,6 +36,19 @@ public class PlayerPickup : MonoBehaviour
     [SerializeField] private FanSwitch fanSwitch;
     [SerializeField] private float switchDistance = 12f;
 
+    //vent screws
+    [Tooltip("How close Pino must be to a vent screw to start unscrewing it with the screwdriver, " +
+             "measured from the edge of Pino's body so it works at any scale. " +
+             "6 reaches the top screws from on top of a cardboard box.")]
+    [SerializeField, Min(0f)] private float screwReach = 6f;
+    [Tooltip("How far Pino can wander from the screw while unscrewing before the minigame cancels. " +
+             "Keep it bigger than Screw Reach.")]
+    [SerializeField, Min(0f)] private float screwCancelReach = 9f;
+    private CharacterController pinoBody;
+    // Set while the unscrew minigame is open, so a click still held when it closes doesn't throw the screwdriver.
+    private bool blockThrowUntilRelease;
+    private bool HoldingScrewdriver => holdingBox && box != null && box.TryGetComponent(out Screwdriver _);
+
     //pullable toy
     private PullableToy draggedToy;
     public bool IsDraggingToy => draggedToy != null && draggedToy.IsGrabbed;
@@ -68,6 +81,7 @@ public class PlayerPickup : MonoBehaviour
     void Start()
     {
         ropePlayer = GetComponent<PlayerController>();
+        pinoBody = GetComponent<CharacterController>();
         if (prompt != null)
             prompt.gameObject.SetActive(false);
 
@@ -86,6 +100,16 @@ public class PlayerPickup : MonoBehaviour
     {
         if (Time.timeScale == 0f)
             return;
+
+        // The unscrew pop-up takes over the mouse and keyboard; the carried screwdriver keeps following (FixedUpdate).
+        if (ScrewMinigame.IsOpen)
+        {
+            SetOutline(null);
+            if (prompt != null)
+                prompt.gameObject.SetActive(false);
+            blockThrowUntilRelease = true;
+            return;
+        }
 
         // While dragging a toy, F only lets go of it.
         if (IsDraggingToy)
@@ -126,9 +150,16 @@ public class PlayerPickup : MonoBehaviour
 
         bool nearBox = box != null;
 
+        VentScrew nearScrew = VentScrew.FindNearest(ClosestPointOnPino, screwReach);
+        bool canUnscrew = nearScrew != null && HoldingScrewdriver;
+        // Near a screw with nothing else to do here: tell the player what they need.
+        bool needScrewdriver = nearScrew != null && !holdingBox && !nearSwitch && nearToy == null && !nearBox;
+
         InteractionOutline nextOutline = null;
 
-        if (nearSwitch)
+        if (canUnscrew)
+            nextOutline = nearScrew.GetComponent<InteractionOutline>();
+        else if (nearSwitch)
             nextOutline = fanSwitch.GetComponent<InteractionOutline>();
         else if (nearToy != null)
             nextOutline = nearToy.GetComponent<InteractionOutline>();
@@ -139,9 +170,13 @@ public class PlayerPickup : MonoBehaviour
 
         if (prompt != null)
         {
-            prompt.gameObject.SetActive(holdingBox || nearSwitch || nearToy != null || nearBox);
+            prompt.gameObject.SetActive(holdingBox || nearSwitch || nearToy != null || nearBox || needScrewdriver);
 
-            if (holdingBox)
+            if (canUnscrew)
+                prompt.text = "Press E to unscrew, F to drop";
+            else if (needScrewdriver)
+                prompt.text = "You need a screwdriver to unscrew this";
+            else if (holdingBox)
                 prompt.text = "Press F to drop, hold Click or G to throw";
             else if (nearSwitch)
                 prompt.text = fanSwitch.IsOn
@@ -151,6 +186,18 @@ public class PlayerPickup : MonoBehaviour
                 prompt.text = "Press F to grab";
             else
                 prompt.text = "Press F to pick up";
+        }
+
+        if (canUnscrew && !chargingThrow && Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
+        {
+            SetOutline(null);
+            if (prompt != null)
+                prompt.gameObject.SetActive(false);
+            // Pino can still walk and look around; it stops once Pino wanders past the cancel range.
+            float cancelReach = Mathf.Max(screwCancelReach, screwReach);
+            ScrewMinigame.Open(nearScrew, () => HoldingScrewdriver &&
+                nearScrew.DistanceTo(ClosestPointOnPino(nearScrew.transform.position)) <= cancelReach);
+            return;
         }
 
         if (holdingBox)
@@ -331,6 +378,24 @@ public class PlayerPickup : MonoBehaviour
         ignoredCarryCollisions.Clear();
     }
 
+    /// <summary>The point on Pino's capsule nearest to a world point (Pino's position if there's no CharacterController).</summary>
+    private Vector3 ClosestPointOnPino(Vector3 point)
+    {
+        if (pinoBody == null)
+            return transform.position;
+
+        Vector3 scale = transform.lossyScale;
+        float radius = pinoBody.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+        float halfLine = Mathf.Max(0f, pinoBody.height * Mathf.Abs(scale.y) * 0.5f - radius);
+        Vector3 center = transform.TransformPoint(pinoBody.center);
+        Vector3 up = transform.up;
+
+        // Nearest point on the capsule's middle line, then out to its surface.
+        Vector3 onLine = center + up * Mathf.Clamp(Vector3.Dot(point - center, up), -halfLine, halfLine);
+        Vector3 toPoint = point - onLine;
+        return toPoint.magnitude <= radius ? point : onLine + toPoint.normalized * radius;
+    }
+
     void FindNearestBox()
     {
         box = null;
@@ -457,6 +522,14 @@ public class PlayerPickup : MonoBehaviour
         bool throwHeld = Cursor.lockState == CursorLockMode.Locked &&
             ((mouse != null && mouse.leftButton.isPressed) ||
              (keyboard != null && keyboard.gKey.isPressed));
+
+        // Ignore a click still held from the unscrew pop-up until it is let go.
+        if (blockThrowUntilRelease)
+        {
+            if (throwHeld)
+                return;
+            blockThrowUntilRelease = false;
+        }
 
         if (throwHeld)
         {
