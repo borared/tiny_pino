@@ -5749,7 +5749,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 09e326ba27ed1894f87b89ea22e3c9c7, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 463.36
+      value: 464.05
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 09e326ba27ed1894f87b89ea22e3c9c7, type: 3}
       propertyPath: m_LocalRotation.w
@@ -8619,7 +8619,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 09e326ba27ed1894f87b89ea22e3c9c7, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 463.36
+      value: 464.05
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 09e326ba27ed1894f87b89ea22e3c9c7, type: 3}
       propertyPath: m_LocalRotation.w
@@ -10862,7 +10862,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 09e326ba27ed1894f87b89ea22e3c9c7, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 463.36
+      value: 464.05
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 09e326ba27ed1894f87b89ea22e3c9c7, type: 3}
       propertyPath: m_LocalRotation.w
@@ -13920,11 +13920,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7850832178901825057, guid: 311a7e530e3f3a342be1da50839be1ff, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.2
+      value: -0.1
       objectReference: {fileID: 0}
     - target: {fileID: 7850832178901825057, guid: 311a7e530e3f3a342be1da50839be1ff, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 552.3295
+      value: 551.9
       objectReference: {fileID: 0}
     - target: {fileID: 7850832178901825057, guid: 311a7e530e3f3a342be1da50839be1ff, type: 3}
       propertyPath: m_LocalRotation.w
@@ -18444,7 +18444,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 09e326ba27ed1894f87b89ea22e3c9c7, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 463.36
+      value: 464.05
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 09e326ba27ed1894f87b89ea22e3c9c7, type: 3}
       propertyPath: m_LocalRotation.w
@@ -19020,7 +19020,8 @@ MonoBehaviour:
   maxCarrySpeed: 65
   fanSwitch: {fileID: 0}
   switchDistance: 12
-  screwDistance: 2
+  screwReach: 6
+  screwCancelReach: 9
   pickupBoxSFX: {fileID: 8300000, guid: e5dc2f0efb752664ead169da65fbfc8e, type: 3}
   dropBoxSFX: {fileID: 8300000, guid: e5dc2f0efb752664ead169da65fbfc8e, type: 3}
   sfxVolume: 1
@@ -23048,7 +23049,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 856302a1f67e9274e916a251dd59f812, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 455.4
+      value: 456.03
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 856302a1f67e9274e916a251dd59f812, type: 3}
       propertyPath: m_LocalRotation.w
@@ -26328,8 +26329,6 @@ MonoBehaviour:
   - {fileID: 981159323}
   - {fileID: 828791606}
   fallOff: 0
-  hinge: {fileID: 0}
-  hingeAxis: {x: 0, y: 0, z: -1}
   openAngle: 90
   openDuration: 0.6
   blockers: []

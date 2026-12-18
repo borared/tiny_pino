@@ -105,7 +105,7 @@ public class VentScrew : MonoBehaviour
 
         // Turn counter-clockwise (lefty-loosey) seen from the front, and back out along the axis.
         Vector3 axis = LocalOut;
-        transform.localRotation = startLocalRotation * Quaternion.AngleAxis(-turns * 360f * progress, axis);
+        transform.localRotation = startLocalRotation * Quaternion.AngleAxis(SpinDegrees, axis);
         transform.localPosition = startLocalPosition + startLocalRotation * axis * (backOutDistance * progress);
 
         if (progress >= 1f)
@@ -148,6 +148,9 @@ public class VentScrew : MonoBehaviour
 
         Removed?.Invoke(this);
     }
+
+    /// <summary>How far the screw has turned around its out axis, in degrees (negative = counter-clockwise seen from the front).</summary>
+    public float SpinDegrees => -turns * 360f * progress;
 
     /// <summary>The direction the screw comes out, in world space (away from the cover, into the room).</summary>
     public Vector3 OutDirection => transform.TransformDirection(LocalOut);

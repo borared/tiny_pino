@@ -41,10 +41,11 @@ public class PlayerPickup : MonoBehaviour
              "measured from the edge of Pino's body so it works at any scale. " +
              "6 reaches the top screws from on top of a cardboard box.")]
     [SerializeField, Min(0f)] private float screwReach = 6f;
-    [Tooltip("How far Pino can wander from the screw while unscrewing before the minigame cancels. " +
+    [Tooltip("How far from the screw Pino can end up (falling off the box, getting pushed) before the minigame stops. " +
              "Keep it bigger than Screw Reach.")]
     [SerializeField, Min(0f)] private float screwCancelReach = 9f;
     private CharacterController pinoBody;
+    private float lastStandingTime = float.NegativeInfinity;
     // Set while the unscrew minigame is open, so a click still held when it closes doesn't throw the screwdriver.
     private bool blockThrowUntilRelease;
     private bool HoldingScrewdriver => holdingBox && box != null && box.TryGetComponent(out Screwdriver _);
@@ -151,7 +152,12 @@ public class PlayerPickup : MonoBehaviour
         bool nearBox = box != null;
 
         VentScrew nearScrew = VentScrew.FindNearest(ClosestPointOnPino, screwReach);
-        bool canUnscrew = nearScrew != null && HoldingScrewdriver;
+        // Pino has to be standing on something (the floor, a box), not jumping up to the screw.
+        // A short grace time covers isGrounded flickering for a frame while standing still.
+        if (pinoBody == null || pinoBody.isGrounded)
+            lastStandingTime = Time.time;
+        bool standing = Time.time - lastStandingTime <= 0.15f;
+        bool canUnscrew = nearScrew != null && HoldingScrewdriver && standing;
         // Near a screw with nothing else to do here: tell the player what they need.
         bool needScrewdriver = nearScrew != null && !holdingBox && !nearSwitch && nearToy == null && !nearBox;
 
@@ -193,10 +199,12 @@ public class PlayerPickup : MonoBehaviour
             SetOutline(null);
             if (prompt != null)
                 prompt.gameObject.SetActive(false);
-            // Pino can still walk and look around; it stops once Pino wanders past the cancel range.
+            // First-person close-up: the minigame takes the camera and the screwdriver until it ends.
+            // The game keeps running, so it stops if Pino falls or gets pushed out of range.
             float cancelReach = Mathf.Max(screwCancelReach, screwReach);
-            ScrewMinigame.Open(nearScrew, () => HoldingScrewdriver &&
-                nearScrew.DistanceTo(ClosestPointOnPino(nearScrew.transform.position)) <= cancelReach);
+            VentScrew target = nearScrew;
+            ScrewMinigame.Open(target, box, gameObject,
+                () => target.DistanceTo(ClosestPointOnPino(target.transform.position)) <= cancelReach);
             return;
         }
 
@@ -226,7 +234,8 @@ public class PlayerPickup : MonoBehaviour
 
     void FixedUpdate()
     {
-        if (!holdingBox)
+        // The unscrew minigame holds the screwdriver in the screw itself until it ends.
+        if (!holdingBox || ScrewMinigame.IsOpen)
             return;
 
         if (box == null)

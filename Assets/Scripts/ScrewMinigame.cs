@@ -1,71 +1,110 @@
 using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
-/// The click-to-unscrew minigame. Opened by PlayerPickup when Pino carries the screwdriver to a VentScrew and presses E.
-/// Click as fast as you can: each click unscrews it a bit, and it slowly tightens again while you stop.
-/// It fills the screen, but the game doesn't freeze: the camera and Pino keep moving behind the dimmed overlay.
-/// Walking out of reach, dropping the screwdriver or pressing Esc stops it, and the screw keeps its progress.
+/// The first-person unscrew minigame. Started by PlayerPickup when Pino carries the screwdriver to a VentScrew and presses E.
+/// The camera swoops in close to the screw (Pino is hidden, like a first-person view), the screwdriver slots into the
+/// screw head, and the player moves the mouse in circles, counter-clockwise, to turn it out. Going clockwise tightens it again.
+/// The game doesn't pause: Pino keeps falling and standing as normal, so it only works while Pino stands in reach
+/// (on the floor or on a box). Falling or getting knocked out of reach, Esc, or a movement key (W, A, S, D) stops it;
+/// the screw keeps its progress.
 /// It builds its own UI. Add it to a GameObject yourself only to change its settings; otherwise one is made when needed.
 /// </summary>
 public class ScrewMinigame : MonoBehaviour
 {
+    private enum Phase { Off, Entering, Turning, Done, Leaving }
+
     private static ScrewMinigame instance;
 
-    /// <summary>True while the minigame is running (and for the frame after it stops).</summary>
-    public static bool IsOpen => instance != null && (instance.open || instance.closedFrame >= Time.frameCount - 1);
+    /// <summary>True while the minigame runs (and for the frame after it ends).</summary>
+    public static bool IsOpen => instance != null && (instance.phase != Phase.Off || instance.closedFrame >= Time.frameCount - 1);
 
-    [Header("Tuning")]
-    [Tooltip("Progress added by one click (1 = fully out).")]
-    [SerializeField, Range(0.01f, 0.5f)] private float progressPerClick = 0.07f;
-    [Tooltip("Progress lost per second once you stop clicking.")]
-    [SerializeField, Min(0f)] private float drainPerSecond = 0.15f;
-    [Tooltip("Seconds after a click before the screw starts tightening again.")]
-    [SerializeField, Min(0f)] private float drainDelay = 0.3f;
-    [Tooltip("Seconds the panel stays up after the screw comes out.")]
-    [SerializeField, Min(0f)] private float finishDelay = 0.5f;
+    [Header("Turning")]
+    [Tooltip("Full mouse circles needed to take a screw all the way out.")]
+    [SerializeField, Min(0.25f)] private float circlesToUnscrew = 4f;
+    [Tooltip("Mouse movement (pixels per frame) below this is ignored, so a resting hand doesn't turn the screw.")]
+    [SerializeField, Min(0f)] private float minMouseMove = 1.5f;
+
+    [Header("Camera")]
+    [Tooltip("How far the camera sits from the screw. 0 = work it out from the screwdriver's length.")]
+    [SerializeField, Min(0f)] private float cameraDistance = 0f;
+    [Tooltip("How much the camera looks down at the screw, and in from Pino's side, so the screwdriver handle doesn't block the view.")]
+    [SerializeField] private float cameraRaise = 0.45f;
+    [SerializeField] private float cameraSideways = 0.35f;
+    [Tooltip("Seconds to fly the camera in and out.")]
+    [SerializeField, Min(0.01f)] private float blendTime = 0.4f;
+    [Tooltip("Seconds to stay on the screw after it comes out.")]
+    [SerializeField, Min(0f)] private float finishDelay = 0.6f;
 
     [Header("Look")]
-    [Tooltip("Optional font for the panel text. Leave empty for the TextMesh Pro default.")]
+    [Tooltip("Optional font for the on-screen text. Leave empty for the TextMesh Pro default.")]
     [SerializeField] private TMP_FontAsset font;
-    [SerializeField] private Color screwColor = new(0.72f, 0.74f, 0.78f);
     [SerializeField] private Color fillColor = new(0.45f, 0.85f, 0.4f);
-    [SerializeField] private Color drainColor = new(0.95f, 0.45f, 0.35f);
+    [SerializeField] private Color tightenColor = new(0.95f, 0.45f, 0.35f);
 
     [Header("Audio SFX")]
-    [Tooltip("Sound played on every click (optional).")]
-    public AudioClip clickSFX;
+    [Tooltip("Looping sound while the screw turns (optional).")]
+    public AudioClip turnSFX;
     [Tooltip("Sound played when the screw comes out (optional).")]
     public AudioClip doneSFX;
     [Range(0f, 1f)] public float sfxVolume = 1f;
 
-    private const float ScrewSize = 320f;
-
     private Canvas canvas;
-    private RectTransform screwRect;
     private RectTransform fillRect;
     private Image fillImage;
-    private TMP_Text titleText;
+    private TMP_Text hintText;
     private TMP_Text counterText;
     private AudioSource audioSource;
+    private AudioSource loopSource;
 
-    private VentScrew screw;
-    private Func<bool> stillInReach;
-    private bool open;
-    private float progress;
-    private float lastClickTime;
-    private float punch;
-    private float shownSpin;
-    private float finishedTime = -1f;
+    private Phase phase;
+    private float phaseTime;
     private int closedFrame = -10;
 
-    /// <param name="inReach">Checked every frame; the minigame stops once it returns false (Pino walked off or dropped the screwdriver).</param>
-    public static void Open(VentScrew target, Func<bool> inReach)
+    // What is being worked on.
+    private VentScrew screw;
+    private Screwdriver screwdriver;
+    private Rigidbody screwdriverBody;
+    private Vector3 screwHeadLocal;
+    private Vector3 outDirection;
+    private Quaternion insertedBaseRotation;
+    private float progress;
+    private Vector2 lastMouseDirection;
+    private bool hasMouseDirection;
+    private float turnFeedback; // > 0 loosening, < 0 tightening, fades out
+
+    // What gets put back afterwards.
+    private Func<bool> stillInReach;
+    private MouseLook mouseLook;
+    private Transform cameraTransform;
+    private Vector3 cameraLocalPosition;
+    private Quaternion cameraLocalRotation;
+    private Vector3 cameraStartPosition;
+    private Quaternion cameraStartRotation;
+    private Vector3 cameraTargetPosition;
+    private Quaternion cameraTargetRotation;
+    private Vector3 cameraLeavePosition;
+    private Quaternion cameraLeaveRotation;
+    private Vector3 screwdriverStartPosition;
+    private Quaternion screwdriverStartRotation;
+    private bool screwdriverWasKinematic;
+    private readonly List<Renderer> hiddenRenderers = new();
+
+    /// <summary>Starts the minigame on a screw, with the screwdriver Pino is carrying.</summary>
+    /// <param name="inReach">Checked every frame; the minigame stops once it returns false (Pino fell or got pushed away).</param>
+    public static void Open(VentScrew target, Rigidbody heldScrewdriver, GameObject pino, Func<bool> inReach)
     {
-        if (target == null || target.IsRemoved)
+        if (target == null || target.IsRemoved || heldScrewdriver == null || pino == null)
+            return;
+        if (!heldScrewdriver.TryGetComponent(out Screwdriver tool))
+            return;
+
+        Camera cam = Camera.main;
+        if (cam == null)
             return;
 
         if (instance == null)
@@ -73,7 +112,8 @@ public class ScrewMinigame : MonoBehaviour
         if (instance == null)
             instance = new GameObject("ScrewMinigame").AddComponent<ScrewMinigame>();
 
-        instance.Show(target, inReach);
+        instance.stillInReach = inReach;
+        instance.Begin(target, tool, heldScrewdriver, pino, cam.transform);
     }
 
     void Awake()
@@ -88,6 +128,10 @@ public class ScrewMinigame : MonoBehaviour
         audioSource = gameObject.AddComponent<AudioSource>();
         audioSource.playOnAwake = false;
         audioSource.spatialBlend = 0f;
+        loopSource = gameObject.AddComponent<AudioSource>();
+        loopSource.playOnAwake = false;
+        loopSource.loop = true;
+        loopSource.spatialBlend = 0f;
 
         BuildUI();
         canvas.enabled = false;
@@ -99,91 +143,301 @@ public class ScrewMinigame : MonoBehaviour
             instance = null;
     }
 
-    private void Show(VentScrew target, Func<bool> inReach)
+    private void Begin(VentScrew target, Screwdriver tool, Rigidbody toolBody, GameObject pino, Transform cam)
     {
-        if (open)
+        if (phase != Phase.Off)
             return;
 
         screw = target;
-        stillInReach = inReach;
+        screwdriver = tool;
+        screwdriverBody = toolBody;
         progress = screw.Progress;
-        lastClickTime = Time.time;
-        punch = 0f;
-        shownSpin = progress;
-        finishedTime = -1f;
-        open = true;
+        hasMouseDirection = false;
+        turnFeedback = 0f;
 
-        titleText.text = "Click fast to unscrew!";
+        // The game keeps running: Pino still falls and stands like normal (so Pino has to be standing
+        // somewhere in reach, like on a box). Only the normal camera is switched off; the minigame drives it now.
+        mouseLook = FindFirstObjectByType<MouseLook>();
+        if (mouseLook != null)
+            mouseLook.enabled = false;
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+
+        cameraTransform = cam;
+        cameraLocalPosition = cam.localPosition;
+        cameraLocalRotation = cam.localRotation;
+        cameraStartPosition = cam.position;
+        cameraStartRotation = cam.rotation;
+
+        // First person: hide Pino so the view is only the screwdriver and the screw.
+        hiddenRenderers.Clear();
+        foreach (Renderer r in pino.GetComponentsInChildren<Renderer>())
+        {
+            if (r.enabled && !r.transform.IsChildOf(toolBody.transform))
+            {
+                r.enabled = false;
+                hiddenRenderers.Add(r);
+            }
+        }
+
+        // The screwdriver stops following Pino's hands and is placed by hand from here on.
+        screwdriverWasKinematic = toolBody.isKinematic;
+        toolBody.linearVelocity = Vector3.zero;
+        toolBody.angularVelocity = Vector3.zero;
+        toolBody.isKinematic = true;
+        screwdriverStartPosition = toolBody.transform.position;
+        screwdriverStartRotation = toolBody.transform.rotation;
+
+        // The tip sits inside the screw head; don't let it kick the screw away when it drops out.
+        SetToolHitsScrew(false);
+
+        // Where the screw head is, and the screwdriver pointing straight into it.
+        outDirection = screw.OutDirection.normalized;
+        screwHeadLocal = screw.transform.InverseTransformPoint(ScrewHeadWorld(screw, outDirection));
+        Vector3 tipAxisWorld = toolBody.transform.TransformDirection(tool.LocalTipAxis);
+        // Keep the screwdriver's current roll, so it slides in without flipping round.
+        insertedBaseRotation = Quaternion.FromToRotation(tipAxisWorld, -outDirection) * toolBody.transform.rotation;
+
+        // Camera: a little above and to Pino's side of the screw, looking at it past the handle.
+        Vector3 head = screw.transform.TransformPoint(screwHeadLocal);
+        Vector3 side = Vector3.Cross(Vector3.up, outDirection).normalized;
+        if (Vector3.Dot(pino.transform.position - head, side) < 0f)
+            side = -side;
+        Vector3 viewDirection = (outDirection + Vector3.up * cameraRaise + side * cameraSideways).normalized;
+        float distance = cameraDistance > 0f ? cameraDistance : Mathf.Max(2f, tool.WorldHalfLength * 2.6f);
+        cameraTargetPosition = head + viewDirection * distance;
+        cameraTargetRotation = Quaternion.LookRotation(head - cameraTargetPosition, Vector3.up);
+
         VentCover cover = VentCover.For(screw);
         string count = cover != null
-            ? $"Screw {Mathf.Min(cover.RemovedCount + 1, cover.ScrewCount)}/{cover.ScrewCount}"
+            ? $"Screw {Mathf.Min(cover.RemovedCount + 1, cover.ScrewCount)}/{cover.ScrewCount}\n"
             : "";
-        counterText.text = (count.Length > 0 ? count + "\n" : "") + "<size=70%>Esc to stop</size>";
-
-        UpdateVisuals();
+        counterText.text = count + "<size=70%>Esc or W A S D to stop</size>";
+        hintText.text = "Hold <b>left click</b> and move your mouse in circles <b>counter-clockwise</b> to unscrew";
+        UpdateBar();
         canvas.enabled = true;
+
+        SetPhase(Phase.Entering);
     }
 
     void Update()
     {
-        if (!open)
+        if (phase == Phase.Off || Time.timeScale == 0f)
             return;
 
-        // The pause menu stops time; wait for it like the rest of the game.
-        if (Time.timeScale == 0f)
-            return;
+        phaseTime += Time.deltaTime;
 
-        float now = Time.time;
-        float dt = Time.deltaTime;
-
-        if (finishedTime >= 0f)
+        switch (phase)
         {
-            punch = Mathf.MoveTowards(punch, 0f, dt * 4f);
-            UpdateVisuals();
-            if (now - finishedTime >= finishDelay)
-                Close();
-            return;
+            case Phase.Entering:
+            {
+                float t = Ease(phaseTime / blendTime);
+                cameraTransform.SetPositionAndRotation(
+                    Vector3.Lerp(cameraStartPosition, cameraTargetPosition, t),
+                    Quaternion.Slerp(cameraStartRotation, cameraTargetRotation, t));
+
+                InsertedPose(out Vector3 position, out Quaternion rotation);
+                // Come in from a little way out, then push home into the slot.
+                position += outDirection * (screwdriver.WorldHalfLength * 0.3f * (1f - t));
+                screwdriverBody.transform.SetPositionAndRotation(
+                    Vector3.Lerp(screwdriverStartPosition, position, t),
+                    Quaternion.Slerp(screwdriverStartRotation, rotation, t));
+
+                if (OutOfReach())
+                    SetPhase(Phase.Leaving);
+                else if (phaseTime >= blendTime)
+                    SetPhase(Phase.Turning);
+                break;
+            }
+
+            case Phase.Turning:
+                if (StopPressed() || screw == null || OutOfReach())
+                {
+                    SetPhase(Phase.Leaving);
+                    break;
+                }
+
+                ReadMouseCircles();
+                screw.SetProgress(progress);
+
+                if (screw.IsRemoved)
+                {
+                    hintText.text = "Got it!";
+                    if (doneSFX != null)
+                        audioSource.PlayOneShot(doneSFX, sfxVolume);
+                    SetPhase(Phase.Done);
+                    break;
+                }
+
+                PlaceScrewdriver();
+                UpdateBar();
+                break;
+
+            case Phase.Done:
+                // The screw has dropped out; the screwdriver stays where it was.
+                turnFeedback = 0f;
+                UpdateBar();
+                if (phaseTime >= finishDelay)
+                    SetPhase(Phase.Leaving);
+                break;
+
+            case Phase.Leaving:
+            {
+                float t = Ease(phaseTime / blendTime);
+                Transform parent = cameraTransform.parent;
+                Vector3 homePosition = parent != null ? parent.TransformPoint(cameraLocalPosition) : cameraLocalPosition;
+                Quaternion homeRotation = parent != null ? parent.rotation * cameraLocalRotation : cameraLocalRotation;
+                cameraTransform.SetPositionAndRotation(
+                    Vector3.Lerp(cameraLeavePosition, homePosition, t),
+                    Quaternion.Slerp(cameraLeaveRotation, homeRotation, t));
+
+                if (phaseTime >= blendTime)
+                    Finish();
+                break;
+            }
         }
 
-        if (Keyboard.current?.escapeKey.wasPressedThisFrame == true ||
-            screw == null || (stillInReach != null && !stillInReach()))
-        {
-            Close();
-            return;
-        }
-
-        // Any click counts: the cursor stays locked to the camera, so there is nothing to aim at.
-        Mouse mouse = Mouse.current;
-        if (mouse != null && mouse.leftButton.wasPressedThisFrame)
-        {
-            progress += progressPerClick;
-            lastClickTime = now;
-            punch = 1f;
-            if (clickSFX != null)
-                audioSource.PlayOneShot(clickSFX, sfxVolume);
-        }
-        else if (now - lastClickTime > drainDelay)
-        {
-            progress = Mathf.Max(0f, progress - drainPerSecond * dt);
-        }
-
-        progress = Mathf.Clamp01(progress);
-        screw.SetProgress(progress);
-        punch = Mathf.MoveTowards(punch, 0f, dt * 6f);
-
-        if (screw.IsRemoved)
-        {
-            finishedTime = now;
-            punch = 1f;
-            titleText.text = "Got it!";
-            if (doneSFX != null)
-                audioSource.PlayOneShot(doneSFX, sfxVolume);
-        }
-
-        UpdateVisuals();
+        UpdateLoopSound();
     }
 
-    // Esc also reaches MouseLook, which unlocks the cursor in its own Update; lock it again after everyone has run.
+    // ---------- turning ----------
+
+    // Turns how the mouse moves into how far the screw turns: the change in the mouse's
+    // direction of travel between frames. Going round in a circle adds up to 360° a lap.
+    private void ReadMouseCircles()
+    {
+        Mouse mouse = Mouse.current;
+        turnFeedback = Mathf.MoveTowards(turnFeedback, 0f, Time.deltaTime * 4f);
+        // Only while left click is held: let go, and the mouse moves freely without turning anything.
+        if (mouse == null || !mouse.leftButton.isPressed)
+        {
+            hasMouseDirection = false;
+            return;
+        }
+
+        Vector2 delta = mouse.delta.ReadValue();
+        if (delta.magnitude < minMouseMove)
+            return;
+
+        Vector2 direction = delta.normalized;
+        if (hasMouseDirection)
+        {
+            // Big jumps are a flick, not a circle.
+            float angle = Mathf.Clamp(Vector2.SignedAngle(lastMouseDirection, direction), -60f, 60f);
+            progress = Mathf.Clamp01(progress + angle / (360f * circlesToUnscrew));
+            if (Mathf.Abs(angle) > 1f)
+                turnFeedback = Mathf.Sign(angle);
+        }
+
+        lastMouseDirection = direction;
+        hasMouseDirection = true;
+    }
+
+    private bool StopPressed()
+    {
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard == null)
+            return false;
+        return keyboard.escapeKey.wasPressedThisFrame || keyboard.wKey.wasPressedThisFrame ||
+               keyboard.aKey.wasPressedThisFrame || keyboard.sKey.wasPressedThisFrame ||
+               keyboard.dKey.wasPressedThisFrame;
+    }
+
+    // ---------- screwdriver ----------
+
+    // Tip in the screw head, pointing into the wall, turned as far as the screw has turned.
+    private void InsertedPose(out Vector3 position, out Quaternion rotation)
+    {
+        Vector3 head = screw.transform.TransformPoint(screwHeadLocal);
+        rotation = Quaternion.AngleAxis(screw.SpinDegrees, outDirection) * insertedBaseRotation;
+        Vector3 tipOffset = rotation * Vector3.Scale(screwdriver.LocalTip, screwdriverBody.transform.lossyScale);
+        position = head - tipOffset;
+    }
+
+    private void PlaceScrewdriver()
+    {
+        InsertedPose(out Vector3 position, out Quaternion rotation);
+        screwdriverBody.transform.SetPositionAndRotation(position, rotation);
+    }
+
+    private void SetToolHitsScrew(bool hits)
+    {
+        if (screw == null || screwdriverBody == null)
+            return;
+
+        foreach (Collider toolCollider in screwdriverBody.GetComponentsInChildren<Collider>())
+        {
+            foreach (Collider screwCollider in screw.GetComponentsInChildren<Collider>())
+                Physics.IgnoreCollision(toolCollider, screwCollider, !hits);
+        }
+    }
+
+    private static Vector3 ScrewHeadWorld(VentScrew target, Vector3 outward)
+    {
+        Renderer[] renderers = target.GetComponentsInChildren<Renderer>();
+        if (renderers.Length == 0)
+            return target.transform.position;
+
+        Bounds bounds = renderers[0].bounds;
+        for (int i = 1; i < renderers.Length; i++)
+            bounds.Encapsulate(renderers[i].bounds);
+
+        float reach = Vector3.Dot(bounds.extents, new Vector3(Mathf.Abs(outward.x), Mathf.Abs(outward.y), Mathf.Abs(outward.z)));
+        return bounds.center + outward * reach;
+    }
+
+    // ---------- phases ----------
+
+    private void SetPhase(Phase next)
+    {
+        phase = next;
+        phaseTime = 0f;
+        if (next == Phase.Leaving)
+        {
+            canvas.enabled = false;
+            // Fly back from wherever the camera is (it may not have finished flying in).
+            cameraLeavePosition = cameraTransform.position;
+            cameraLeaveRotation = cameraTransform.rotation;
+        }
+    }
+
+    private bool OutOfReach() => stillInReach != null && !stillInReach();
+
+    private void Finish()
+    {
+        phase = Phase.Off;
+        closedFrame = Time.frameCount;
+        loopSource.Stop();
+
+        if (cameraTransform != null)
+        {
+            cameraTransform.localPosition = cameraLocalPosition;
+            cameraTransform.localRotation = cameraLocalRotation;
+        }
+
+        foreach (Renderer r in hiddenRenderers)
+        {
+            if (r != null)
+                r.enabled = true;
+        }
+        hiddenRenderers.Clear();
+
+        // Hand the screwdriver back; PlayerPickup carries it from here.
+        SetToolHitsScrew(true);
+        if (screwdriverBody != null)
+            screwdriverBody.isKinematic = screwdriverWasKinematic;
+
+        if (mouseLook != null)
+            mouseLook.enabled = true;
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+
+        screw = null;
+        screwdriver = null;
+        screwdriverBody = null;
+    }
+
+    // Esc also reaches MouseLook (which unlocks the cursor) once it's back on; lock it again after everyone has run.
     void LateUpdate()
     {
         if (closedFrame == Time.frameCount && Cursor.lockState != CursorLockMode.Locked && Time.timeScale != 0f)
@@ -193,36 +447,37 @@ public class ScrewMinigame : MonoBehaviour
         }
     }
 
-    private void UpdateVisuals()
+    private static float Ease(float t)
     {
-        // The head turns counter-clockwise as it loosens, and catches up smoothly after each click.
-        shownSpin = Mathf.Lerp(shownSpin, progress, 1f - Mathf.Exp(-18f * Time.deltaTime));
-        screwRect.localRotation = Quaternion.Euler(0f, 0f, shownSpin * 4f * 360f);
-
-        float scale = 1f + 0.15f * punch;
-        screwRect.localScale = new Vector3(scale, scale, 1f);
-        screwRect.anchoredPosition = punch > 0.01f
-            ? UnityEngine.Random.insideUnitCircle * (8f * punch)
-            : Vector2.zero;
-
-        fillRect.anchorMax = new Vector2(progress, 1f);
-        bool draining = finishedTime < 0f && progress > 0f && Time.time - lastClickTime > drainDelay;
-        fillImage.color = draining ? drainColor : fillColor;
+        t = Mathf.Clamp01(t);
+        return t * t * (3f - 2f * t);
     }
 
-    private void Close()
+    private void UpdateLoopSound()
     {
-        if (!open)
+        if (turnSFX == null)
             return;
 
-        open = false;
-        canvas.enabled = false;
-        screw = null;
-        stillInReach = null;
-        closedFrame = Time.frameCount;
+        bool turning = phase == Phase.Turning && Mathf.Abs(turnFeedback) > 0.1f;
+        if (turning && !loopSource.isPlaying)
+        {
+            loopSource.clip = turnSFX;
+            loopSource.volume = sfxVolume;
+            loopSource.Play();
+        }
+        else if (!turning && loopSource.isPlaying)
+        {
+            loopSource.Stop();
+        }
     }
 
     // ---------- UI ----------
+
+    private void UpdateBar()
+    {
+        fillRect.anchorMax = new Vector2(progress, 1f);
+        fillImage.color = turnFeedback < -0.1f ? tightenColor : fillColor;
+    }
 
     private void BuildUI()
     {
@@ -234,57 +489,23 @@ public class ScrewMinigame : MonoBehaviour
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
 
-        // Full screen, dimmed just enough that the game stays visible (and keeps running) behind it.
         RectTransform root = (RectTransform)transform;
-        Image dim = NewImage("Dim", root, new Color(0f, 0f, 0f, 0.5f));
-        Stretch(dim.rectTransform);
 
-        titleText = NewText("Title", root, 64f);
-        Place(titleText.rectTransform, new Vector2(0f, 330f), new Vector2(1400f, 120f));
+        // Hint at the top, progress bar and counter at the bottom; the middle stays clear for the screw.
+        hintText = NewText("Hint", root, 48f);
+        Anchor(hintText.rectTransform, 1f, new Vector2(0f, -90f), new Vector2(1600f, 100f));
 
-        // The screw head: a round head with a cross slot, turned as a whole.
-        Sprite circle = MakeCircleSprite(256);
-        // The holder keeps the screw in the middle of the screen; the head inside it shakes and turns.
-        RectTransform holder = new GameObject("ScrewHolder", typeof(RectTransform)).GetComponent<RectTransform>();
-        holder.SetParent(root, false);
-        Place(holder, Vector2.zero, new Vector2(ScrewSize, ScrewSize));
-
-        Image head = NewImage("Screw", holder, screwColor);
-        head.sprite = circle;
-        screwRect = head.rectTransform;
-        Place(screwRect, Vector2.zero, new Vector2(ScrewSize, ScrewSize));
-
-        Image rim = NewImage("Rim", screwRect, new Color(0f, 0f, 0f, 0.25f));
-        rim.sprite = circle;
-        Place(rim.rectTransform, Vector2.zero, new Vector2(ScrewSize * 0.86f, ScrewSize * 0.86f));
-        Image face = NewImage("Face", screwRect, screwColor * 1.08f);
-        face.sprite = circle;
-        Place(face.rectTransform, Vector2.zero, new Vector2(ScrewSize * 0.8f, ScrewSize * 0.8f));
-
-        Color slot = new(0.18f, 0.18f, 0.2f);
-        Place(NewImage("SlotA", screwRect, slot).rectTransform, Vector2.zero, new Vector2(ScrewSize * 0.62f, ScrewSize * 0.11f));
-        Place(NewImage("SlotB", screwRect, slot).rectTransform, Vector2.zero, new Vector2(ScrewSize * 0.11f, ScrewSize * 0.62f));
-
-        // Progress bar under the screw.
-        Image barBack = NewImage("Bar", root, new Color(1f, 1f, 1f, 0.2f));
-        Place(barBack.rectTransform, new Vector2(0f, -260f), new Vector2(640f, 36f));
+        Image barBack = NewImage("Bar", root, new Color(0f, 0f, 0f, 0.45f));
+        Anchor(barBack.rectTransform, 0f, new Vector2(0f, 170f), new Vector2(640f, 36f));
         fillImage = NewImage("Fill", barBack.rectTransform, fillColor);
         fillRect = fillImage.rectTransform;
         fillRect.anchorMin = Vector2.zero;
         fillRect.anchorMax = new Vector2(0f, 1f);
-        fillRect.offsetMin = Vector2.zero;
-        fillRect.offsetMax = Vector2.zero;
+        fillRect.offsetMin = new Vector2(4f, 4f);
+        fillRect.offsetMax = new Vector2(-4f, -4f);
 
-        counterText = NewText("Counter", root, 44f);
-        Place(counterText.rectTransform, new Vector2(0f, -360f), new Vector2(1000f, 140f));
-    }
-
-    private static void Stretch(RectTransform rect)
-    {
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
+        counterText = NewText("Counter", root, 40f);
+        Anchor(counterText.rectTransform, 0f, new Vector2(0f, 80f), new Vector2(1000f, 120f));
     }
 
     private static Image NewImage(string name, RectTransform parent, Color color)
@@ -307,40 +528,18 @@ public class ScrewMinigame : MonoBehaviour
         text.fontSize = size;
         text.alignment = TextAlignmentOptions.Center;
         text.color = Color.white;
+        text.outlineWidth = 0.2f;
+        text.outlineColor = new Color32(0, 0, 0, 200);
         text.raycastTarget = false;
         return text;
     }
 
-    private static void Place(RectTransform rect, Vector2 position, Vector2 size)
+    // Centred horizontally, pinned to the top (anchorY = 1) or bottom (anchorY = 0) of the screen.
+    private static void Anchor(RectTransform rect, float anchorY, Vector2 position, Vector2 size)
     {
-        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, anchorY);
         rect.pivot = new Vector2(0.5f, 0.5f);
         rect.anchoredPosition = position;
         rect.sizeDelta = size;
-    }
-
-    private static Sprite MakeCircleSprite(int size)
-    {
-        Texture2D texture = new(size, size, TextureFormat.RGBA32, false)
-        {
-            wrapMode = TextureWrapMode.Clamp,
-            filterMode = FilterMode.Bilinear
-        };
-
-        float radius = size * 0.5f;
-        Color32[] pixels = new Color32[size * size];
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                float distance = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(radius, radius));
-                byte alpha = (byte)(Mathf.Clamp01(radius - distance) * 255f); // soft 1px edge
-                pixels[y * size + x] = new Color32(255, 255, 255, alpha);
-            }
-        }
-        texture.SetPixels32(pixels);
-        texture.Apply();
-
-        return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
     }
 }
