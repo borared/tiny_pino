@@ -21,6 +21,8 @@ public class VentScrew : MonoBehaviour
     [SerializeField, Min(0f)] private float popOutSpeed = 1f;
 
     [Header("Audio SFX")]
+    [Tooltip("Looping sound played while unscrewing this screw (optional).")]
+    public AudioClip unscrewSFX;
     [Tooltip("Sound played when the screw comes out (optional).")]
     public AudioClip removedSFX;
     [Range(0f, 1f)] public float sfxVolume = 1f;

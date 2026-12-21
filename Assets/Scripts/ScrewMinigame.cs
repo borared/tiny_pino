@@ -455,14 +455,15 @@ public class ScrewMinigame : MonoBehaviour
 
     private void UpdateLoopSound()
     {
-        if (turnSFX == null)
+        AudioClip clip = turnSFX != null ? turnSFX : (screw != null ? screw.unscrewSFX : null);
+        if (clip == null)
             return;
 
         bool turning = phase == Phase.Turning && Mathf.Abs(turnFeedback) > 0.1f;
-        if (turning && !loopSource.isPlaying)
+        if (turning && (!loopSource.isPlaying || loopSource.clip != clip))
         {
-            loopSource.clip = turnSFX;
-            loopSource.volume = sfxVolume;
+            loopSource.clip = clip;
+            loopSource.volume = turnSFX != null ? sfxVolume : screw.sfxVolume;
             loopSource.Play();
         }
         else if (!turning && loopSource.isPlaying)
