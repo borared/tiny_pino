@@ -9690,6 +9690,7 @@ MonoBehaviour:
   backOutDistance: 1.2
   turns: 4
   popOutSpeed: 1
+  unscrewSFX: {fileID: 8300000, guid: 1e8ecc3b92cd28d47b830274cd41f777, type: 3}
   removedSFX: {fileID: 0}
   sfxVolume: 1
 --- !u!65 &828791607
@@ -12479,6 +12480,7 @@ MonoBehaviour:
   backOutDistance: 1.2
   turns: 4
   popOutSpeed: 1
+  unscrewSFX: {fileID: 8300000, guid: 1e8ecc3b92cd28d47b830274cd41f777, type: 3}
   removedSFX: {fileID: 0}
   sfxVolume: 1
 --- !u!65 &981159324
@@ -15500,6 +15502,7 @@ MonoBehaviour:
   backOutDistance: 1.2
   turns: 4
   popOutSpeed: 1
+  unscrewSFX: {fileID: 8300000, guid: 1e8ecc3b92cd28d47b830274cd41f777, type: 3}
   removedSFX: {fileID: 0}
   sfxVolume: 1
 --- !u!65 &1197660953
@@ -16557,6 +16560,7 @@ MonoBehaviour:
   backOutDistance: 1.2
   turns: 4
   popOutSpeed: 1
+  unscrewSFX: {fileID: 8300000, guid: 1e8ecc3b92cd28d47b830274cd41f777, type: 3}
   removedSFX: {fileID: 0}
   sfxVolume: 1
 --- !u!1001 &1310255859
@@ -19185,6 +19189,8 @@ MonoBehaviour:
   fanRotation: {fileID: 0}
   ropeClimbSpeed: 12
   ropeClimbCycleDistance: 8
+  ventWalkSFX: {fileID: 8300000, guid: c3f8a12e5d494b709c6e2f8a1d3b5e90, type: 3}
+  ventWalkVolume: 1
 --- !u!114 &1494712157
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -19211,6 +19217,7 @@ MonoBehaviour:
   inspectReach: 4
   pickupBoxSFX: {fileID: 8300000, guid: e5dc2f0efb752664ead169da65fbfc8e, type: 3}
   dropBoxSFX: {fileID: 8300000, guid: e5dc2f0efb752664ead169da65fbfc8e, type: 3}
+  ballDropSFX: {fileID: 8300000, guid: 130ee6e41295e8a4a8b8e7f9932138e6, type: 3}
   sfxVolume: 1
   trajectory: {fileID: 707084058}
   aimCamera: {fileID: 330585546}
@@ -26512,6 +26519,7 @@ MonoBehaviour:
   backOutDistance: 1.2
   turns: 4
   popOutSpeed: 1
+  unscrewSFX: {fileID: 8300000, guid: 1e8ecc3b92cd28d47b830274cd41f777, type: 3}
   removedSFX: {fileID: 0}
   sfxVolume: 1
 --- !u!65 &2108005656
