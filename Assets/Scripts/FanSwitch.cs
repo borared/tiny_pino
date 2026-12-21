@@ -14,7 +14,14 @@ public class FanSwitch : MonoBehaviour
     public bool playAs2DSound = true;
     public AudioSource audioSource;
 
+    [Header("Hit Activation")]
+    [Tooltip("Allow thrown/pickupable objects (like the tennis ball) to flip this switch on impact.")]
+    [SerializeField] private bool activateOnHit = true;
+    [Tooltip("Minimum seconds between impact toggles so one bounce doesn't double-trigger.")]
+    [SerializeField, Min(0f)] private float hitCooldown = 0.4f;
+
     private Quaternion offRotation;
+    private float nextHitTime;
 
     public bool IsOn => fan != null && fan.IsPowered;
 
@@ -24,6 +31,19 @@ public class FanSwitch : MonoBehaviour
             offRotation = leverPivot.localRotation;
 
         EnsureAudioSource();
+    }
+
+    private void OnCollisionEnter(Collision collision)
+    {
+        if (!activateOnHit || Time.time < nextHitTime)
+            return;
+
+        Rigidbody hitBody = collision.rigidbody;
+        if (hitBody == null || !hitBody.CompareTag("Pickupable"))
+            return;
+
+        nextHitTime = Time.time + hitCooldown;
+        Toggle();
     }
 
     private void EnsureAudioSource()
