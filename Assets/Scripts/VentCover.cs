@@ -100,6 +100,7 @@ public class VentCover : MonoBehaviour
             return;
 
         IsOpen = true;
+        ObjectiveNote.Complete(ObjectiveStep.UnscrewVent);
 
         foreach (Collider blocker in blockers)
         {

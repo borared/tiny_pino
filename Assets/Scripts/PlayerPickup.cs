@@ -305,6 +305,8 @@ public class PlayerPickup : MonoBehaviour
     void PickUpBox()
     {
         holdingBox = true;
+        if (box.TryGetComponent(out Screwdriver _))
+            ObjectiveNote.Complete(ObjectiveStep.FindScrewdriver);
         SetOutline(null);
         originalConstraints = box.constraints;
 

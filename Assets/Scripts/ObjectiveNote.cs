@@ -6,17 +6,27 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// The level's steps, in the order the player meets them.
-/// Keep this order in step with ObjectiveNote.steps.
+/// Every level's steps. Each level's list on ObjectiveNote says which of these it uses, in order.
+/// Add new steps at the end, so steps already picked in the Inspector keep their meaning.
 /// </summary>
 public enum ObjectiveStep
 {
+    // First level
     StackBoxes,
     TurnOnFan,
     ClimbRope,
     CrossSticks,
     RideFan,
-    ReachVent
+    ReachVent,
+
+    // Bedroom
+    ClimbDownVent,
+    TurnOnLight,
+    FindClue,
+    FindScrewdriver,
+    MoveTeddyBear,
+    UnscrewVent,
+    EscapeVent
 }
 
 /// <summary>
@@ -30,23 +40,56 @@ public class ObjectiveNote : MonoBehaviour
     [System.Serializable]
     public class Step
     {
+        public ObjectiveStep id;
         public string text;
         [TextArea] public string hint;
     }
 
+    [System.Serializable]
+    public class Level
+    {
+        [Tooltip("Name of the scene that uses this list.")]
+        public string scene;
+        [Tooltip("The steps in the order the player meets them.")]
+        public Step[] steps;
+    }
+
     public static ObjectiveNote Instance { get; private set; }
 
-
-    [Tooltip("One entry per ObjectiveStep, in the same order.")]
-    [SerializeField] private Step[] steps =
+    [Tooltip("One step list per scene. A scene that isn't listed uses the first list.")]
+    [SerializeField] private Level[] levels =
     {
-        new Step { text = "Stack the boxes and climb up", hint = "Press F to pick up a box. Drop boxes next to each other, then jump onto them." },
-        new Step { text = "Turn on the ceiling fan", hint = "Find the switch and press F next to it." },
-        new Step { text = "Grab the rope and climb up", hint = "Press F at the rope, E and Q to climb, F again to let go over the next platform." },
-        new Step { text = "Walk across the stick", hint = "Stay in the middle, walk slowly and don't jump. Pino slips near the edges." },
-        new Step { text = "Ride the fan blades", hint = "Jump onto a blade while the fan is spinning." },
-        new Step { text = "Escape through the air vent", hint = "Time your jump off the blades toward the vent." }
+        new Level
+        {
+            scene = "combined",
+            steps = new[]
+            {
+                new Step { id = ObjectiveStep.StackBoxes, text = "Stack the boxes and climb up", hint = "Press F to pick up a box. Drop boxes next to each other, then jump onto them." },
+                new Step { id = ObjectiveStep.TurnOnFan, text = "Turn on the ceiling fan", hint = "Find the switch and press F next to it." },
+                new Step { id = ObjectiveStep.ClimbRope, text = "Grab the rope and climb up", hint = "Press F at the rope, E and Q to climb, F again to let go over the next platform." },
+                new Step { id = ObjectiveStep.CrossSticks, text = "Walk across the stick", hint = "Stay in the middle, walk slowly and don't jump. Pino slips near the edges." },
+                new Step { id = ObjectiveStep.RideFan, text = "Ride the fan blades", hint = "Jump onto a blade while the fan is spinning." },
+                new Step { id = ObjectiveStep.ReachVent, text = "Escape through the air vent", hint = "Time your jump off the blades toward the vent." }
+            }
+        },
+        new Level
+        {
+            scene = "Bedroom",
+            steps = new[]
+            {
+                new Step { id = ObjectiveStep.ClimbDownVent, text = "Climb down from the vent", hint = "Find a safe way down to the floor." },
+                new Step { id = ObjectiveStep.TurnOnLight, text = "Turn on the light", hint = "The switch is too high to reach. Find a glowing baseball on the floor (F to pick up) and throw it at the switch." },
+                new Step { id = ObjectiveStep.FindClue, text = "Look for a clue on the bed", hint = "Climb onto the bed and check what's there. Press F to look closely." },
+                new Step { id = ObjectiveStep.FindScrewdriver, text = "Find something to open the vent", hint = "The picture shows a hidden vent. It's screwed shut, so you'll need a tool. Search the bed." },
+                new Step { id = ObjectiveStep.MoveTeddyBear, text = "Move the teddy bear", hint = "The vent from the picture must be hidden somewhere nearby. What's blocking it? Press F to grab and pull." },
+                new Step { id = ObjectiveStep.UnscrewVent, text = "Unscrew the vent cover", hint = "Hold the screwdriver next to a screw and press E." },
+                new Step { id = ObjectiveStep.EscapeVent, text = "Escape through the vent", hint = "The vent is open. Go!" }
+            }
+        }
     };
+
+    // The list for the scene this note is in.
+    private Step[] steps;
 
     [Header("References (found automatically if empty)")]
     [SerializeField] private PlayerController playerController;
@@ -89,7 +132,7 @@ public class ObjectiveNote : MonoBehaviour
     private AudioSource audioSource;
 
     public bool IsOpen => isOpen;
-    public ObjectiveStep CurrentStep => (ObjectiveStep)Mathf.Min(currentStep, steps.Length - 1);
+    public ObjectiveStep CurrentStep => steps[Mathf.Min(currentStep, steps.Length - 1)].id;
     public bool AllDone => currentStep >= steps.Length;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -119,13 +162,37 @@ public class ObjectiveNote : MonoBehaviour
         new GameObject("ObjectiveNote").AddComponent<ObjectiveNote>();
     }
 
-    /// <summary>Marks a step, and every step before it, as done.</summary>
+    /// <summary>
+    /// Marks a step, and every step before it, as done.
+    /// Steps that aren't in this scene's list are ignored.
+    /// </summary>
     public static void Complete(ObjectiveStep step)
     {
-        if (Instance != null)
-            Instance.CompleteUpTo((int)step);
-        else
+        if (Instance == null)
+        {
             Debug.LogWarning($"ObjectiveNote: no note in the scene, so '{step}' wasn't recorded.");
+            return;
+        }
+
+        int index = System.Array.FindIndex(Instance.steps, s => s.id == step);
+        if (index >= 0)
+            Instance.CompleteUpTo(index);
+    }
+
+    /// <summary>True once this step has been crossed off. False if there's no note or the step isn't in this scene's list.</summary>
+    public static bool IsDone(ObjectiveStep step)
+    {
+        if (Instance == null)
+            return false;
+        int index = System.Array.FindIndex(Instance.steps, s => s.id == step);
+        return index >= 0 && index < Instance.currentStep;
+    }
+
+    /// <summary>Marks every step in this scene's list as done, e.g. when the goal is reached.</summary>
+    public static void CompleteAll()
+    {
+        if (Instance != null && Instance.steps.Length > 0)
+            Instance.CompleteUpTo(Instance.steps.Length - 1);
     }
 
     /// <summary>Called by the player every frame with the surface under their feet.</summary>
@@ -144,6 +211,7 @@ public class ObjectiveNote : MonoBehaviour
         }
 
         Instance = this;
+        steps = PickSteps();
 
         if (playerController == null)
             playerController = FindFirstObjectByType<PlayerController>(FindObjectsInactive.Include);
@@ -160,9 +228,29 @@ public class ObjectiveNote : MonoBehaviour
 
         BuildUI();
         ApplyFont();
+        // Longer lists (the Bedroom has 7 steps) shrink to stay above the hint.
+        listText.fontSizeMax = listText.fontSize;
+        listText.fontSizeMin = listText.fontSize * 0.6f;
+        listText.enableAutoSizing = true;
         Refresh();
         noteRoot.SetActive(false);
         cornerLabel.SetActive(false);
+    }
+
+    private Step[] PickSteps()
+    {
+        if (levels == null || levels.Length == 0)
+            return new Step[0];
+
+        string sceneName = gameObject.scene.name;
+        foreach (Level level in levels)
+        {
+            if (level.scene == sceneName && level.steps != null)
+                return level.steps;
+        }
+
+        Debug.LogWarning($"ObjectiveNote: no step list for scene '{sceneName}', using '{levels[0].scene}'.", this);
+        return levels[0].steps ?? new Step[0];
     }
 
     private void OnDestroy()

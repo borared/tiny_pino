@@ -38,7 +38,8 @@ public class WinMenuManager : MonoBehaviour
             return;
 
         goalReached = true;
-        ObjectiveNote.Complete(ObjectiveStep.ReachVent);
+        // Reaching the goal finishes the level, whichever level this is.
+        ObjectiveNote.CompleteAll();
 
         if (playerController != null)
             playerController.enabled = false;

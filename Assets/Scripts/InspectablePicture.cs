@@ -180,6 +180,8 @@ public class InspectablePicture : MonoBehaviour
         ApplyZoom();
         canvas.enabled = true;
 
+        ObjectiveNote.Complete(ObjectiveStep.FindClue);
+
         if (openSFX != null)
             audioSource.PlayOneShot(openSFX, sfxVolume);
     }
