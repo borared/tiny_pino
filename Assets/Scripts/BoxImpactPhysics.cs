@@ -3,7 +3,7 @@ using Unity.Collections;
 using UnityEngine;
 using UnityEngine.Serialization;
 
-[RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
+[RequireComponent(typeof(Rigidbody), typeof(Collider))]
 public class BoxImpactPhysics : MonoBehaviour
 {
     // Same pull going up and coming down, so thrown boxes don't hang at the top.
@@ -15,13 +15,13 @@ public class BoxImpactPhysics : MonoBehaviour
     private static readonly Dictionary<int, HashSet<int>> CarriedBoxContacts = new();
     private static bool contactCallbacksEnabled;
     private Rigidbody body;
-    private BoxCollider boxCollider;
+    private Collider boxCollider;
     private int colliderId;
 
     private void Awake()
     {
         body = GetComponent<Rigidbody>();
-        boxCollider = GetComponent<BoxCollider>();
+        boxCollider = GetComponent<Collider>();
         colliderId = boxCollider.GetInstanceID();
     }
 
