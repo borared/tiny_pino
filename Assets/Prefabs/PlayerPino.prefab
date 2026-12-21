@@ -999,6 +999,8 @@ MonoBehaviour:
   fanRotation: {fileID: 0}
   ropeClimbSpeed: 12
   ropeClimbCycleDistance: 8
+  ventWalkSFX: {fileID: 8300000, guid: c3f8a12e5d494b709c6e2f8a1d3b5e90, type: 3}
+  ventWalkVolume: 1
 --- !u!114 &4987172908486735231
 MonoBehaviour:
   m_ObjectHideFlags: 0

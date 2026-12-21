@@ -64,6 +64,8 @@ public class PlayerPickup : MonoBehaviour
     public AudioClip pickupBoxSFX;
     [Tooltip("Sound played when dropping a box (optional).")]
     public AudioClip dropBoxSFX;
+    [Tooltip("Sound played when a dropped ball touches the ground (optional).")]
+    public AudioClip ballDropSFX;
     [Range(0f, 1f)] public float sfxVolume = 1f;
     private AudioSource audioSource;
 
@@ -413,6 +415,15 @@ public class PlayerPickup : MonoBehaviour
             box.constraints = originalConstraints;
             box.linearVelocity = Vector3.zero;
             box.angularVelocity = Vector3.zero;
+
+            if (box.TryGetComponent(out BallDropSFX ballDrop))
+            {
+                ballDrop.Arm(ballDropSFX, sfxVolume);
+            }
+            else if (ballDropSFX != null && box.gameObject.name.IndexOf("ball", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                box.gameObject.AddComponent<BallDropSFX>().Arm(ballDropSFX, sfxVolume);
+            }
         }
 
         foreach (var (boxCollider, playerCollider) in ignoredCarryCollisions)
