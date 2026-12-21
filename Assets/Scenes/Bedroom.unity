@@ -1359,6 +1359,7 @@ GameObject:
   m_Component:
   - component: {fileID: 107090538}
   - component: {fileID: 107090539}
+  - component: {fileID: 107090540}
   m_Layer: 0
   m_Name: hint
   m_TagString: Untagged
@@ -1440,6 +1441,26 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!114 &107090540
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 107090537}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d51cf1eda5f02a240964727d220b70c7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::InspectablePicture
+  picture: {fileID: 0}
+  screenRotation: 0
+  screenFill: 0.8
+  caption: 
+  zoomTime: 0.25
+  font: {fileID: 0}
+  openSFX: {fileID: 0}
+  sfxVolume: 1
 --- !u!1001 &110496399
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -19187,6 +19208,7 @@ MonoBehaviour:
   switchDistance: 12
   screwReach: 6
   screwCancelReach: 9
+  inspectReach: 4
   pickupBoxSFX: {fileID: 8300000, guid: e5dc2f0efb752664ead169da65fbfc8e, type: 3}
   dropBoxSFX: {fileID: 8300000, guid: e5dc2f0efb752664ead169da65fbfc8e, type: 3}
   sfxVolume: 1
