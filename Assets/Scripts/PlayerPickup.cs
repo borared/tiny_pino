@@ -47,7 +47,7 @@ public class PlayerPickup : MonoBehaviour
     private CharacterController pinoBody;
 
     //picture to look at
-    [Tooltip("How close Pino must be to an InspectablePicture (like the hint photo on the bed) to look at it with E, " +
+    [Tooltip("How close Pino must be to an InspectablePicture (like the hint photo on the bed) to look at it with F, " +
              "measured from the edge of Pino's body.")]
     [SerializeField, Min(0f)] private float inspectReach = 4f;
     private float lastStandingTime = float.NegativeInfinity;
@@ -154,8 +154,6 @@ public class PlayerPickup : MonoBehaviour
                 box = null;
         }
 
-        bool nearBox = box != null;
-
         VentScrew nearScrew = VentScrew.FindNearest(ClosestPointOnPino, screwReach);
         // Pino has to be standing on something (the floor, a box), not jumping up to the screw.
         // A short grace time covers isGrounded flickering for a frame while standing still.
@@ -163,13 +161,28 @@ public class PlayerPickup : MonoBehaviour
             lastStandingTime = Time.time;
         bool standing = Time.time - lastStandingTime <= 0.15f;
         bool canUnscrew = nearScrew != null && HoldingScrewdriver && standing;
-        // Near a screw with nothing else to do here: tell the player what they need.
-        bool needScrewdriver = nearScrew != null && !holdingBox && !nearSwitch && nearToy == null && !nearBox;
-        // E looks at a nearby picture, unless E is needed for a screw.
-        InspectablePicture nearPicture = !canUnscrew
+
+        // F looks at a nearby picture when F isn't busy: not while carrying something or at the switch,
+        // and only if it's closer than any toy or item in reach.
+        InspectablePicture nearPicture = !canUnscrew && !holdingBox && !nearSwitch
             ? InspectablePicture.FindNearest(ClosestPointOnPino, inspectReach)
             : null;
+        if (nearPicture != null && (nearToy != null || box != null))
+        {
+            float pictureDistance = nearPicture.DistanceTo(ClosestPointOnPino(nearPicture.transform.position));
+            float otherDistance = nearToy != null ? nearToy.DistanceTo(transform.position) : boxDistance;
+            if (pictureDistance < otherDistance)
+            {
+                nearToy = null;
+                box = null;
+            }
+            else
+                nearPicture = null;
+        }
 
+        bool nearBox = box != null;
+        // Near a screw with nothing else to do here: tell the player what they need.
+        bool needScrewdriver = nearScrew != null && !holdingBox && !nearSwitch && nearToy == null && !nearBox;
         InteractionOutline nextOutline = null;
 
         if (canUnscrew)
@@ -202,16 +215,13 @@ public class PlayerPickup : MonoBehaviour
                     : "Press F to turn on switch";
             else if (nearToy != null)
                 prompt.text = "Press F to grab";
-            else
+            else if (nearBox)
                 prompt.text = "Press F to pick up";
-
-            if (nearPicture != null)
-                prompt.text = otherPrompt
-                    ? "Press E to look at the picture\n" + prompt.text
-                    : "Press E to look at the picture";
+            else if (nearPicture != null)
+                prompt.text = "Press F to look at the picture";
         }
 
-        if (nearPicture != null && !chargingThrow && Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
+        if (nearPicture != null && !chargingThrow && Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame)
         {
             SetOutline(null);
             if (prompt != null)
