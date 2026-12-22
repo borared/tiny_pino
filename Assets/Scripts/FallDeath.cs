@@ -185,19 +185,19 @@ public class FallDeath : MonoBehaviour
 
     public void SetCheckpoint(Transform point)
     {
-        SetCheckpoint(point, snapToGround: false);
+        TrySetCheckpoint(point, snapToGround: false);
     }
 
-    public void SetCheckpoint(Transform point, bool snapToGround)
+    public bool TrySetCheckpoint(Transform point, bool snapToGround)
     {
         if (point == null)
         {
             Debug.LogError("CHECKPOINT ERROR: SpawnPoint is missing!");
-            return;
+            return false;
         }
 
         if (isDead)
-            return;
+            return false;
 
         if (characterController == null)
             characterController = GetComponent<CharacterController>();
@@ -207,13 +207,14 @@ public class FallDeath : MonoBehaviour
 
         if (currentCheckpointPoint == point &&
             (checkpointPosition - newPosition).sqrMagnitude < 0.0001f)
-            return;
+            return false;
 
         currentCheckpointPoint = point;
         checkpointPosition = newPosition;
         checkpointRotation = newRotation;
 
         Debug.Log("CHECKPOINT SAVED AT: " + checkpointPosition);
+        return true;
     }
 
     private Vector3 CalculateSafeSpawnPosition(Transform point, bool snapToGround)

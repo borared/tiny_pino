@@ -618,4 +618,16 @@ public class PlayerController : MonoBehaviour
         if (rightHand != null)
             rightHand.localRotation = initialRightHandRot;
     }
+
+    public void ApplyNeutralLimbPose(Transform cloneLeftHand, Transform cloneRightHand, Transform cloneLeftLeg, Transform cloneRightLeg)
+    {
+        if (cloneLeftHand != null && !leftHandFollowsShoulder)
+            cloneLeftHand.localRotation = initialLeftHandRot;
+        if (cloneRightHand != null)
+            cloneRightHand.localRotation = initialRightHandRot;
+        if (cloneLeftLeg != null)
+            cloneLeftLeg.localRotation = initialLeftLegRot;
+        if (cloneRightLeg != null)
+            cloneRightLeg.localRotation = initialRightLegRot;
+    }
 }
