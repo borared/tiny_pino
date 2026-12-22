@@ -24734,12 +24734,7 @@ MonoBehaviour:
   oneTimeOnly: 0
   enableGlassBoxClone: 1
   showEmptyGlassBox: 1
-  matchCheckpointShape: 1
-  glassBoxScaleMultiplier: 1.15
-  glassBoxHeightRatio: 1.3
-  glassBoxPoint: {fileID: 0}
-  glassBoxSize: {x: 3.4, y: 4.8, z: 3.4}
-  glassBoxPositionOffset: {x: 0, y: 0, z: 0}
+  capsule: {fileID: 1895754002}
   showSavedBanner: 1
   savedBannerMessage: CHECKPOINT SAVED!
   checkpointSFX: {fileID: 0}
@@ -24822,6 +24817,40 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1920731240}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &1895754001
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1920731246}
+    m_Modifications:
+    - target: {fileID: 691156919, guid: 9ffd107a0c378813425711d59c007e4a, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 691156919, guid: 9ffd107a0c378813425711d59c007e4a, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.15625
+      objectReference: {fileID: 0}
+    - target: {fileID: 691156919, guid: 9ffd107a0c378813425711d59c007e4a, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1.25
+      objectReference: {fileID: 0}
+    - target: {fileID: 691156919, guid: 9ffd107a0c378813425711d59c007e4a, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.15625
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 9ffd107a0c378813425711d59c007e4a, type: 3}
+--- !u!4 &1895754002 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 691156919, guid: 9ffd107a0c378813425711d59c007e4a, type: 3}
+  m_PrefabInstance: {fileID: 1895754001}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &1920731246
 Transform:
   m_ObjectHideFlags: 0
@@ -24836,6 +24865,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2052082435}
+  - {fileID: 1895754002}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1916151793

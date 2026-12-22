@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Splines;
 
 public class CheckpointTrigger : MonoBehaviour
 {
@@ -16,12 +17,11 @@ public class CheckpointTrigger : MonoBehaviour
     [Header("Glass Box Clone Display")]
     [SerializeField] private bool enableGlassBoxClone = true;
     [SerializeField] private bool showEmptyGlassBox = true;
-    [SerializeField] private bool matchCheckpointShape = true;
-    [SerializeField] private float glassBoxScaleMultiplier = 1.15f;
-    [SerializeField] private float glassBoxHeightRatio = 1.40f;
-    [SerializeField] private Transform glassBoxPoint;
-    [SerializeField] private Vector3 glassBoxSize = new Vector3(9.2f, 12.88f, 9.2f);
-    [SerializeField] private Vector3 glassBoxPositionOffset = Vector3.zero;
+    [SerializeField] private Transform capsule;
+    [SerializeField] private Transform storageCapsule;
+    [SerializeField] private SplineExtrude transferPipe;
+
+    [SerializeField] private Animator cloneAnimator;
 
     [Header("Notification & Audio")]
     [SerializeField] private bool showSavedBanner = true;
@@ -39,9 +39,26 @@ public class CheckpointTrigger : MonoBehaviour
 
     private void Awake()
     {
-        checkpointColliders = GetComponentsInChildren<Collider>();
+        if (capsule == null)
+            capsule = transform.Find("Checkpoint Capsule");
+
+        if (capsule != null)
+            capsule.gameObject.SetActive(enableGlassBoxClone && showEmptyGlassBox);
+
+        if (cloneAnimator)
+        {
+            Transform preview = cloneAnimator.transform.Find("Carrier/Preview Model");
+            if (preview) preview.gameObject.SetActive(false);
+        }
+
+        checkpointColliders = GetComponentsInChildren<Collider>(true);
         if (enableGlassBoxClone)
-            glassDisplay = GetComponent<CheckpointGlassDisplay>() ?? gameObject.AddComponent<CheckpointGlassDisplay>();
+        {
+            if (!TryGetComponent(out glassDisplay))
+                glassDisplay = gameObject.AddComponent<CheckpointGlassDisplay>();
+
+            glassDisplay.Initialize(capsule, spawnPoint, showEmptyGlassBox);
+        }
 
         if (checkpointSFX != null)
         {
@@ -54,19 +71,6 @@ public class CheckpointTrigger : MonoBehaviour
     private void Start()
     {
         FindPlayer();
-        if (enableGlassBoxClone && glassDisplay != null)
-        {
-            glassDisplay.Configure(
-                glassBoxPoint,
-                matchCheckpointShape,
-                glassBoxScaleMultiplier,
-                glassBoxHeightRatio,
-                glassBoxSize,
-                glassBoxPositionOffset,
-                showEmptyGlassBox
-            );
-            glassDisplay.InitializeIfNeeded(spawnPoint);
-        }
     }
 
     // Check overlap in FixedUpdate instead of relying solely on OnTriggerEnter,
@@ -103,7 +107,7 @@ public class CheckpointTrigger : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (oneTimeOnly && triggeredOnce)
+        if (playerInside || (oneTimeOnly && triggeredOnce))
             return;
 
         FallDeath player = other.GetComponentInParent<FallDeath>();
@@ -114,12 +118,7 @@ public class CheckpointTrigger : MonoBehaviour
         ActivateCheckpoint(player);
     }
 
-    private void OnTriggerExit(Collider other)
-    {
-        if (other.GetComponentInParent<FallDeath>() != null)
-            playerInside = false;
-    }
-
+    // FixedUpdate clears playerInside only after leaving both the pad and the case.
     private void FindPlayer()
     {
         cachedPlayer = FindFirstObjectByType<FallDeath>();
@@ -137,7 +136,7 @@ public class CheckpointTrigger : MonoBehaviour
         {
             foreach (Collider col in checkpointColliders)
             {
-                if (col == null || !col.enabled)
+                if (col == null || !col.enabled || !col.gameObject.activeInHierarchy)
                     continue;
 
                 hasEnabledCollider = true;
@@ -146,7 +145,7 @@ public class CheckpointTrigger : MonoBehaviour
                     ? col.ClosestPoint(playerBounds.center)
                     : col.ClosestPointOnBounds(playerBounds.center);
 
-                Vector3 onPlayer = playerController.ClosestPointOnBounds(onCheckpoint);
+                Vector3 onPlayer = playerBounds.ClosestPoint(onCheckpoint);
                 if ((onCheckpoint - onPlayer).sqrMagnitude <= reachSqr)
                     return true;
             }
@@ -171,21 +170,12 @@ public class CheckpointTrigger : MonoBehaviour
     {
         bool snapToGround = spawnPoint == null;
         Transform point = spawnPoint != null ? spawnPoint : transform;
-        bool checkpointUpdated = player.TrySetCheckpoint(point, snapToGround);
+        bool checkpointUpdated = player.TrySetCheckpoint(point, snapToGround, glassDisplay);
         triggeredOnce = true;
 
         if (enableGlassBoxClone && glassDisplay != null)
         {
-            glassDisplay.Configure(
-                glassBoxPoint,
-                matchCheckpointShape,
-                glassBoxScaleMultiplier,
-                glassBoxHeightRatio,
-                glassBoxSize,
-                glassBoxPositionOffset,
-                showEmptyGlassBox
-            );
-            glassDisplay.ShowClone(player.gameObject, spawnPoint);
+            glassDisplay.ShowClone(player.gameObject, storageCapsule, transferPipe, cloneAnimator);
         }
 
         if (checkpointUpdated)
@@ -198,52 +188,5 @@ public class CheckpointTrigger : MonoBehaviour
         }
 
         Debug.Log("PLAYER REACHED CHECKPOINT!");
-    }
-
-    private void OnDrawGizmos()
-    {
-        Color fillColor = new Color(0.1f, 0.75f, 1f, 0.25f);
-        Color wireColor = new Color(0.1f, 0.75f, 1f, 0.9f);
-
-        BoxCollider box = GetComponent<BoxCollider>();
-        SphereCollider sphere = GetComponent<SphereCollider>();
-
-        if (box != null)
-        {
-            Gizmos.matrix = transform.localToWorldMatrix;
-            Gizmos.color = fillColor;
-            Gizmos.DrawCube(box.center, box.size);
-            Gizmos.color = wireColor;
-            Gizmos.DrawWireCube(box.center, box.size);
-            Gizmos.matrix = Matrix4x4.identity;
-        }
-        else if (sphere != null)
-        {
-            Vector3 worldCenter = transform.TransformPoint(sphere.center);
-            Vector3 scale = transform.lossyScale;
-            float worldRadius = sphere.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Max(Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
-            Gizmos.color = fillColor;
-            Gizmos.DrawSphere(worldCenter, worldRadius);
-            Gizmos.color = wireColor;
-            Gizmos.DrawWireSphere(worldCenter, worldRadius);
-        }
-        else if (GetComponentInChildren<Collider>() == null)
-        {
-            Gizmos.color = fillColor;
-            Gizmos.DrawSphere(transform.position, fallbackRadius);
-            Gizmos.color = wireColor;
-            Gizmos.DrawWireSphere(transform.position, fallbackRadius);
-        }
-
-        if (spawnPoint != null)
-        {
-            Gizmos.color = Color.yellow;
-            Gizmos.DrawWireSphere(spawnPoint.position, 0.4f);
-            Gizmos.DrawLine(spawnPoint.position, spawnPoint.position + spawnPoint.forward * 1.2f);
-        }
-
-#if UNITY_EDITOR
-        UnityEditor.Handles.Label(transform.position, "Checkpoint");
-#endif
     }
 }

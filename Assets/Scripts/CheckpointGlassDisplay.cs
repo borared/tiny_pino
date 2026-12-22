@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Splines;
 
 /// <summary>
 /// Builds a wooden-base, brass-framed glass display box on a checkpoint and spawns
@@ -10,16 +11,11 @@ using UnityEngine.Rendering;
 /// </summary>
 public class CheckpointGlassDisplay : MonoBehaviour
 {
-    private const float PopInDuration = 0.25f;
+    private static readonly int StoreState = Animator.StringToHash("Base Layer.Store Pino");
+    private static readonly int ReturnState = Animator.StringToHash("Base Layer.Respawn Pino");
+    private const float DisplayScale = 1.25f;
 
-    [Header("Display Box Layout")]
-    [SerializeField] private Transform customAnchor;
-    [SerializeField] private bool matchCheckpointShape = true;
-    [SerializeField] private float footprintScale = 1.15f;
-    [SerializeField] private float heightToFootprintRatio = 1.40f;
-    [SerializeField] private Vector3 boxSize = new Vector3(9.2f, 12.88f, 9.2f);
-    [SerializeField] private Vector3 positionOffset = Vector3.zero;
-    [SerializeField] private bool showEmptyBoxBeforeActivation = true;
+    private Vector3 boxSize = new Vector3(9.2f, 12.88f, 9.2f);
 
     [Header("Checkpoint Sign & Light")]
     [SerializeField] private bool showWorldLabel = true;
@@ -37,55 +33,44 @@ public class CheckpointGlassDisplay : MonoBehaviour
 
     private readonly List<Material> runtimeMaterials = new();
 
+    private Transform capsule;
     private GameObject displayRoot;
+    private Transform cloneSpace;
     private Transform cloneSlot;
     private GameObject pinoClone;
     private TextMeshPro worldLabelText;
     private Light statusLight;
     private float baseLightIntensity;
     private bool isActivated;
-    private Coroutine popInCoroutine;
+    private Vector3 fittedSize;
+    private SplineExtrude transferPipe;
+    private Transform storageCapsule;
+    private Coroutine storingClone;
+    private Animator cloneAnimator;
+    private Transform carrier;
+    private bool stored;
+    public bool CanReturnClone => isActiveAndEnabled && cloneSlot && pinoClone && cloneSpace &&
+        storageCapsule && transferPipe && transferPipe.Container && carrier && cloneAnimator &&
+        cloneAnimator.isActiveAndEnabled && cloneAnimator.HasState(0, ReturnState) && (stored || storingClone != null);
     private float innerPedestalTopY;
     private Vector3 interiorSize;
     private bool initialized;
 
-    public void Configure(
-        Transform anchor,
-        bool matchShape,
-        float scaleMultiplier,
-        float heightRatio,
-        Vector3 size,
-        Vector3 offset,
-        bool showBeforeActivation)
-    {
-        customAnchor = anchor;
-        matchCheckpointShape = matchShape;
-        footprintScale = Mathf.Max(0.5f, scaleMultiplier);
-        heightToFootprintRatio = Mathf.Max(0.5f, heightRatio);
-        boxSize = new Vector3(
-            Mathf.Max(0.5f, size.x),
-            Mathf.Max(0.8f, size.y),
-            Mathf.Max(0.5f, size.z)
-        );
-        positionOffset = offset;
-        showEmptyBoxBeforeActivation = showBeforeActivation;
-    }
-
-    public void InitializeIfNeeded(Transform lookTarget)
+    public void Initialize(Transform sceneCapsule, Transform lookTarget, bool showBeforeActivation)
     {
         if (initialized)
             return;
 
+        capsule = sceneCapsule;
         initialized = true;
-        EnsureMaterials();
+        if (capsule == null)
+            EnsureMaterials();
         BuildDisplayBox(lookTarget);
-        displayRoot.SetActive(showEmptyBoxBeforeActivation);
+        displayRoot.SetActive(showBeforeActivation);
     }
 
-    public void ShowClone(GameObject playerObject, Transform lookTarget)
+    public void ShowClone(GameObject playerObject, Transform storage, SplineExtrude pipe, Animator animator)
     {
-        InitializeIfNeeded(lookTarget);
-
         if (displayRoot != null && !displayRoot.activeSelf)
             displayRoot.SetActive(true);
 
@@ -99,10 +84,13 @@ public class CheckpointGlassDisplay : MonoBehaviour
         if (pinoClone == null)
             return;
 
-        if (popInCoroutine != null)
-            StopCoroutine(popInCoroutine);
-
-        popInCoroutine = StartCoroutine(AnimateClonePopIn(cloneSlot, Vector3.one));
+        storageCapsule = storage;
+        transferPipe = pipe;
+        cloneAnimator = animator;
+        carrier = animator ? animator.transform.Find("Carrier") : null;
+        if (storage && carrier && animator.isActiveAndEnabled && animator.runtimeAnimatorController &&
+            animator.HasState(0, StoreState))
+            storingClone = StartCoroutine(StoreClone(storage));
     }
 
     private void LateUpdate()
@@ -147,7 +135,7 @@ public class CheckpointGlassDisplay : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (displayRoot != null)
+        if (capsule == null && displayRoot != null)
             Destroy(displayRoot);
 
         foreach (Material mat in runtimeMaterials)
@@ -160,94 +148,59 @@ public class CheckpointGlassDisplay : MonoBehaviour
 
     private void BuildDisplayBox(Transform lookTarget)
     {
-        displayRoot = new GameObject($"{name}_GlassDisplayBox");
-        PlaceAndSizeDisplayRoot(lookTarget);
+        float width, depth, lightY;
+        if (capsule != null)
+        {
+            displayRoot = capsule.gameObject;
+            Transform platform = capsule.Find("InnerWoodPlatform");
+            Transform ceiling = capsule.Find("Glass_Top");
+            Transform rail = capsule.Find("Frame_Top_F");
+            if (platform == null || ceiling == null || rail == null)
+            {
+                Debug.LogWarning("Checkpoint capsule is missing its platform, glass top or top rail.", this);
+                return;
+            }
 
-        // When matching the checkpoint cube, boxSize.x/z are the outer wooden base footprint
-        // so the wooden plinth aligns flush with the checkpoint cube edges.
-        const float outerLipFactor = 1.12f;
-        float width = matchCheckpointShape ? boxSize.x / outerLipFactor : boxSize.x;
-        float depth = matchCheckpointShape ? boxSize.z / outerLipFactor : boxSize.z;
+            innerPedestalTopY = platform.localPosition.y + platform.localScale.y * 0.5f;
+            interiorSize = ceiling.localScale;
+            interiorSize.y = rail.localPosition.y - rail.localScale.y * 0.5f - innerPedestalTopY;
+            width = rail.localScale.x;
+            depth = interiorSize.z + 2f * rail.localScale.y;
+            boxSize = new Vector3(width, rail.localPosition.y + rail.localScale.y * 0.5f, depth);
+            lightY = innerPedestalTopY + interiorSize.y * 0.65f;
+        }
+        else
+        {
+            displayRoot = new GameObject($"{name}_GlassDisplayBox");
+            Pose pose = GetDisplayPose(transform, lookTarget, null, true,
+                1.67f, 1.40f, Vector3.zero, ref boxSize);
+            displayRoot.transform.SetPositionAndRotation(pose.position, pose.rotation);
+            displayRoot.transform.localScale = Vector3.one * DisplayScale;
+            var layout = BuildParts(this, boxSize, true);
+            interiorSize = layout.interior;
+            innerPedestalTopY = layout.pedestal;
+            width = layout.width;
+            depth = layout.depth;
+            lightY = layout.lightY;
+        }
+
+        // Cancel case scaling before turning Pino so independent axis edits don't stretch the clone.
+        cloneSpace = new GameObject("CloneSpace").transform;
+        cloneSpace.SetParent(displayRoot.transform, false);
+        Vector3 scale = displayRoot.transform.lossyScale;
+        scale = Vector3.Max(scale, Vector3.one * 0.0001f);
+        cloneSpace.localScale = new Vector3(1f / scale.x, 1f / scale.y, 1f / scale.z);
+        interiorSize = Vector3.Scale(interiorSize, scale);
+        cloneSlot = new GameObject("PinoCloneSlot").transform;
+        cloneSlot.SetParent(cloneSpace, false);
+        cloneSlot.localPosition = Vector3.up * (innerPedestalTopY * scale.y);
+
         float height = boxSize.y;
-
-        float outerWoodHeight = Mathf.Max(0.08f, height * 0.065f);
-        float innerWoodHeight = Mathf.Max(0.05f, height * 0.045f);
-        float chamberHeight = Mathf.Max(0.4f, height - outerWoodHeight);
-        float frameThickness = Mathf.Clamp(Mathf.Min(width, depth) * 0.032f, 0.04f, 0.22f);
-        float glassThickness = Mathf.Clamp(frameThickness * 0.45f, 0.015f, 0.08f);
-
-        // Outer walnut base plinth
-        CreateBoxPart(
-            "OuterWoodBase",
-            displayRoot.transform,
-            new Vector3(0f, outerWoodHeight * 0.5f, 0f),
-            new Vector3(width * outerLipFactor, outerWoodHeight, depth * outerLipFactor),
-            outerWoodMaterial,
-            castShadows: true
-        );
-
-        // Inner raised wood platform
-        CreateBoxPart(
-            "InnerWoodPlatform",
-            displayRoot.transform,
-            new Vector3(0f, outerWoodHeight + innerWoodHeight * 0.5f, 0f),
-            new Vector3(width * 0.90f, innerWoodHeight, depth * 0.90f),
-            innerWoodMaterial,
-            castShadows: true
-        );
-
-        innerPedestalTopY = outerWoodHeight + innerWoodHeight;
-        interiorSize = new Vector3(
-            width - frameThickness * 2f,
-            chamberHeight - frameThickness - innerWoodHeight,
-            depth - frameThickness * 2f
-        );
-
-        float halfW = width * 0.5f - frameThickness * 0.5f;
-        float halfD = depth * 0.5f - frameThickness * 0.5f;
-        float bottomRailY = outerWoodHeight + frameThickness * 0.5f;
-        float topRailY = outerWoodHeight + chamberHeight - frameThickness * 0.5f;
-        float postCenterY = outerWoodHeight + chamberHeight * 0.5f;
-
-        // 4 vertical brass corner posts
-        CreateBoxPart("Frame_Post_FL", displayRoot.transform, new Vector3(-halfW, postCenterY, -halfD), new Vector3(frameThickness, chamberHeight, frameThickness), brassMaterial, true);
-        CreateBoxPart("Frame_Post_FR", displayRoot.transform, new Vector3(halfW, postCenterY, -halfD), new Vector3(frameThickness, chamberHeight, frameThickness), brassMaterial, true);
-        CreateBoxPart("Frame_Post_BL", displayRoot.transform, new Vector3(-halfW, postCenterY, halfD), new Vector3(frameThickness, chamberHeight, frameThickness), brassMaterial, true);
-        CreateBoxPart("Frame_Post_BR", displayRoot.transform, new Vector3(halfW, postCenterY, halfD), new Vector3(frameThickness, chamberHeight, frameThickness), brassMaterial, true);
-
-        // 4 bottom brass rails
-        CreateBoxPart("Frame_Bottom_F", displayRoot.transform, new Vector3(0f, bottomRailY, -halfD), new Vector3(width, frameThickness, frameThickness), brassMaterial, true);
-        CreateBoxPart("Frame_Bottom_B", displayRoot.transform, new Vector3(0f, bottomRailY, halfD), new Vector3(width, frameThickness, frameThickness), brassMaterial, true);
-        CreateBoxPart("Frame_Bottom_L", displayRoot.transform, new Vector3(-halfW, bottomRailY, 0f), new Vector3(frameThickness, frameThickness, depth), brassMaterial, true);
-        CreateBoxPart("Frame_Bottom_R", displayRoot.transform, new Vector3(halfW, bottomRailY, 0f), new Vector3(frameThickness, frameThickness, depth), brassMaterial, true);
-
-        // 4 top brass rails
-        CreateBoxPart("Frame_Top_F", displayRoot.transform, new Vector3(0f, topRailY, -halfD), new Vector3(width, frameThickness, frameThickness), brassMaterial, true);
-        CreateBoxPart("Frame_Top_B", displayRoot.transform, new Vector3(0f, topRailY, halfD), new Vector3(width, frameThickness, frameThickness), brassMaterial, true);
-        CreateBoxPart("Frame_Top_L", displayRoot.transform, new Vector3(-halfW, topRailY, 0f), new Vector3(frameThickness, frameThickness, depth), brassMaterial, true);
-        CreateBoxPart("Frame_Top_R", displayRoot.transform, new Vector3(halfW, topRailY, 0f), new Vector3(frameThickness, frameThickness, depth), brassMaterial, true);
-
-        // Transparent glass panes (no shadows so Pino inside stays brightly lit)
-        float glassHeight = Mathf.Max(0.1f, chamberHeight - frameThickness * 2f);
-        float glassSpanX = Mathf.Max(0.1f, width - frameThickness * 2f);
-        float glassSpanZ = Mathf.Max(0.1f, depth - frameThickness * 2f);
-
-        CreateBoxPart("Glass_Front", displayRoot.transform, new Vector3(0f, postCenterY, -halfD), new Vector3(glassSpanX, glassHeight, glassThickness), glassMaterial, false);
-        CreateBoxPart("Glass_Back", displayRoot.transform, new Vector3(0f, postCenterY, halfD), new Vector3(glassSpanX, glassHeight, glassThickness), glassMaterial, false);
-        CreateBoxPart("Glass_Left", displayRoot.transform, new Vector3(-halfW, postCenterY, 0f), new Vector3(glassThickness, glassHeight, glassSpanZ), glassMaterial, false);
-        CreateBoxPart("Glass_Right", displayRoot.transform, new Vector3(halfW, postCenterY, 0f), new Vector3(glassThickness, glassHeight, glassSpanZ), glassMaterial, false);
-        CreateBoxPart("Glass_Top", displayRoot.transform, new Vector3(0f, topRailY, 0f), new Vector3(glassSpanX, glassThickness, glassSpanZ), glassMaterial, false);
-
-        GameObject slotObject = new GameObject("PinoCloneSlot");
-        slotObject.transform.SetParent(displayRoot.transform, false);
-        slotObject.transform.localPosition = new Vector3(0f, innerPedestalTopY, 0f);
-        cloneSlot = slotObject.transform;
-
         if (showStatusLight)
         {
             GameObject lightObj = new GameObject("CheckpointStatusLight");
             lightObj.transform.SetParent(displayRoot.transform, false);
-            lightObj.transform.localPosition = new Vector3(0f, outerWoodHeight + chamberHeight * 0.65f, 0f);
+            lightObj.transform.localPosition = new Vector3(0f, lightY, 0f);
             statusLight = lightObj.AddComponent<Light>();
             statusLight.type = LightType.Point;
             statusLight.range = Mathf.Max(10f, Mathf.Max(width, height) * 1.8f);
@@ -274,15 +227,97 @@ public class CheckpointGlassDisplay : MonoBehaviour
         SetActivatedVisualState(false);
     }
 
-    private void PlaceAndSizeDisplayRoot(Transform lookTarget)
+    private static (Vector3 interior, float pedestal, float width, float depth, float lightY)
+        BuildParts(CheckpointGlassDisplay display, Vector3 boxSize, bool matchCheckpointShape)
+    {
+        Transform parent = display.displayRoot.transform;
+        Material outerWoodMaterial = display.outerWoodMaterial;
+        Material innerWoodMaterial = display.innerWoodMaterial;
+        Material brassMaterial = display.brassMaterial;
+        Material glassMaterial = display.glassMaterial;
+        const float outerLipFactor = 1.12f;
+        float width = matchCheckpointShape ? boxSize.x / outerLipFactor : boxSize.x;
+        float depth = matchCheckpointShape ? boxSize.z / outerLipFactor : boxSize.z;
+        float height = boxSize.y;
+
+        float outerWoodHeight = Mathf.Max(0.08f, height * 0.065f);
+        float innerWoodHeight = Mathf.Max(0.05f, height * 0.045f);
+        float chamberHeight = Mathf.Max(0.4f, height - outerWoodHeight);
+        float frameThickness = Mathf.Clamp(Mathf.Min(width, depth) * 0.032f, 0.04f, 0.22f);
+        float glassThickness = Mathf.Clamp(frameThickness * 0.45f, 0.015f, 0.08f);
+
+        // Outer walnut base plinth
+        CreateBoxPart(
+            "OuterWoodBase",
+            parent,
+            new Vector3(0f, outerWoodHeight * 0.5f, 0f),
+            new Vector3(width * outerLipFactor, outerWoodHeight, depth * outerLipFactor),
+            outerWoodMaterial,
+            castShadows: true
+        );
+
+        // Inner raised wood platform
+        CreateBoxPart(
+            "InnerWoodPlatform",
+            parent,
+            new Vector3(0f, outerWoodHeight + innerWoodHeight * 0.5f, 0f),
+            new Vector3(width * 0.90f, innerWoodHeight, depth * 0.90f),
+            innerWoodMaterial,
+            castShadows: true
+        );
+
+        float innerPedestalTopY = outerWoodHeight + innerWoodHeight;
+        Vector3 interiorSize = new Vector3(
+            width - frameThickness * 2f,
+            chamberHeight - frameThickness - innerWoodHeight,
+            depth - frameThickness * 2f
+        );
+
+        float halfW = width * 0.5f - frameThickness * 0.5f;
+        float halfD = depth * 0.5f - frameThickness * 0.5f;
+        float bottomRailY = outerWoodHeight + frameThickness * 0.5f;
+        float topRailY = outerWoodHeight + chamberHeight - frameThickness * 0.5f;
+        float postCenterY = outerWoodHeight + chamberHeight * 0.5f;
+
+        // 4 vertical brass corner posts
+        CreateBoxPart("Frame_Post_FL", parent, new Vector3(-halfW, postCenterY, -halfD), new Vector3(frameThickness, chamberHeight, frameThickness), brassMaterial, true);
+        CreateBoxPart("Frame_Post_FR", parent, new Vector3(halfW, postCenterY, -halfD), new Vector3(frameThickness, chamberHeight, frameThickness), brassMaterial, true);
+        CreateBoxPart("Frame_Post_BL", parent, new Vector3(-halfW, postCenterY, halfD), new Vector3(frameThickness, chamberHeight, frameThickness), brassMaterial, true);
+        CreateBoxPart("Frame_Post_BR", parent, new Vector3(halfW, postCenterY, halfD), new Vector3(frameThickness, chamberHeight, frameThickness), brassMaterial, true);
+
+        // 4 bottom brass rails
+        CreateBoxPart("Frame_Bottom_F", parent, new Vector3(0f, bottomRailY, -halfD), new Vector3(width, frameThickness, frameThickness), brassMaterial, true);
+        CreateBoxPart("Frame_Bottom_B", parent, new Vector3(0f, bottomRailY, halfD), new Vector3(width, frameThickness, frameThickness), brassMaterial, true);
+        CreateBoxPart("Frame_Bottom_L", parent, new Vector3(-halfW, bottomRailY, 0f), new Vector3(frameThickness, frameThickness, depth), brassMaterial, true);
+        CreateBoxPart("Frame_Bottom_R", parent, new Vector3(halfW, bottomRailY, 0f), new Vector3(frameThickness, frameThickness, depth), brassMaterial, true);
+
+        // 4 top brass rails
+        CreateBoxPart("Frame_Top_F", parent, new Vector3(0f, topRailY, -halfD), new Vector3(width, frameThickness, frameThickness), brassMaterial, true);
+        CreateBoxPart("Frame_Top_B", parent, new Vector3(0f, topRailY, halfD), new Vector3(width, frameThickness, frameThickness), brassMaterial, true);
+        CreateBoxPart("Frame_Top_L", parent, new Vector3(-halfW, topRailY, 0f), new Vector3(frameThickness, frameThickness, depth), brassMaterial, true);
+        CreateBoxPart("Frame_Top_R", parent, new Vector3(halfW, topRailY, 0f), new Vector3(frameThickness, frameThickness, depth), brassMaterial, true);
+
+        // Transparent glass panes (no shadows so Pino inside stays brightly lit)
+        float glassHeight = Mathf.Max(0.1f, chamberHeight - frameThickness * 2f);
+        float glassSpanX = Mathf.Max(0.1f, width - frameThickness * 2f);
+        float glassSpanZ = Mathf.Max(0.1f, depth - frameThickness * 2f);
+
+        CreateBoxPart("Glass_Front", parent, new Vector3(0f, postCenterY, -halfD), new Vector3(glassSpanX, glassHeight, glassThickness), glassMaterial, false);
+        CreateBoxPart("Glass_Back", parent, new Vector3(0f, postCenterY, halfD), new Vector3(glassSpanX, glassHeight, glassThickness), glassMaterial, false);
+        CreateBoxPart("Glass_Left", parent, new Vector3(-halfW, postCenterY, 0f), new Vector3(glassThickness, glassHeight, glassSpanZ), glassMaterial, false);
+        CreateBoxPart("Glass_Right", parent, new Vector3(halfW, postCenterY, 0f), new Vector3(glassThickness, glassHeight, glassSpanZ), glassMaterial, false);
+        CreateBoxPart("Glass_Top", parent, new Vector3(0f, topRailY, 0f), new Vector3(glassSpanX, glassThickness, glassSpanZ), glassMaterial, false);
+
+        return (interiorSize, innerPedestalTopY, width, depth, outerWoodHeight + chamberHeight * 0.65f);
+    }
+
+    private static Pose GetDisplayPose(Transform transform, Transform lookTarget, Transform customAnchor,
+        bool matchCheckpointShape, float footprintScale, float heightToFootprintRatio,
+        Vector3 positionOffset, ref Vector3 boxSize)
     {
         if (customAnchor != null)
         {
-            displayRoot.transform.SetPositionAndRotation(
-                customAnchor.position,
-                Quaternion.Euler(0f, customAnchor.eulerAngles.y, 0f)
-            );
-            return;
+            return new Pose(customAnchor.position, Quaternion.Euler(0f, customAnchor.eulerAngles.y, 0f));
         }
 
         Vector3 centerWorld = transform.position;
@@ -291,9 +326,9 @@ public class CheckpointGlassDisplay : MonoBehaviour
         Vector3 localCubeCenter = Vector3.zero;
         bool hasShapeReference = false;
 
-        BoxCollider boxCol = GetComponent<BoxCollider>();
-        MeshFilter meshFilter = GetComponent<MeshFilter>();
-        Renderer padRenderer = GetComponent<Renderer>();
+        BoxCollider boxCol = transform.GetComponent<BoxCollider>();
+        MeshFilter meshFilter = transform.GetComponent<MeshFilter>();
+        Renderer padRenderer = transform.GetComponent<Renderer>();
 
         if (padRenderer != null && padRenderer.enabled && meshFilter != null && meshFilter.sharedMesh != null)
         {
@@ -374,12 +409,12 @@ public class CheckpointGlassDisplay : MonoBehaviour
 
         Quaternion boxRotation = matchCheckpointShape
             ? Quaternion.Euler(0f, transform.eulerAngles.y, 0f)
-            : GetFacingRotation(boxPosition, lookTarget != null ? lookTarget.position : centerWorld);
+            : GetFacingRotation(transform, boxPosition, lookTarget != null ? lookTarget.position : centerWorld);
 
-        displayRoot.transform.SetPositionAndRotation(boxPosition, boxRotation);
+        return new Pose(boxPosition, boxRotation);
     }
 
-    private Quaternion GetFacingRotation(Vector3 fromPos, Vector3 toPos)
+    private static Quaternion GetFacingRotation(Transform transform, Vector3 fromPos, Vector3 toPos)
     {
         Vector3 dir = toPos - fromPos;
         dir.y = 0f;
@@ -425,36 +460,25 @@ public class CheckpointGlassDisplay : MonoBehaviour
             );
         }
 
-        // Preserve Pino's world proportions (Player parent * PlayerPino local scale)
-        Vector3 sourceLossy = playerObject.transform.lossyScale;
-        float normFactor = Mathf.Max(0.0001f, Mathf.Abs(sourceLossy.y));
+        // Start with the player's full world dimensions, including parent scale.
         clone.transform.localRotation = Quaternion.identity;
         clone.transform.localPosition = Vector3.zero;
-        clone.transform.localScale = new Vector3(
-            Mathf.Abs(sourceLossy.x) / normFactor,
-            1f,
-            Mathf.Abs(sourceLossy.z) / normFactor
-        );
+        clone.transform.localScale = playerObject.transform.lossyScale;
 
-        Bounds slotBounds = CalculateMeshBoundsRelativeTo(cloneSlot);
-        float targetHeight = interiorSize.y * 0.78f;
-        float maxWidth = interiorSize.x * 0.76f;
-        float maxDepth = interiorSize.z * 0.76f;
-
-        float scaleY = targetHeight / Mathf.Max(0.001f, slotBounds.size.y);
-        float scaleX = maxWidth / Mathf.Max(0.001f, slotBounds.size.x);
-        float scaleZ = maxDepth / Mathf.Max(0.001f, slotBounds.size.z);
-        float fitScale = Mathf.Min(scaleY, Mathf.Min(scaleX, scaleZ));
-
+        // Measure along the glass walls after the slot turns toward the player.
+        Bounds bounds = CalculateCloneBounds(clone.transform, cloneSpace);
+        const float fill = 0.94f;
+        float scaleX = interiorSize.x / Mathf.Max(0.001f, bounds.size.x);
+        float scaleY = interiorSize.y / Mathf.Max(0.001f, bounds.size.y);
+        float scaleZ = interiorSize.z / Mathf.Max(0.001f, bounds.size.z);
+        float fitScale = fill * Mathf.Min(scaleY, Mathf.Min(scaleX, scaleZ));
+        fittedSize = bounds.size * fitScale;
         clone.transform.localScale *= fitScale;
 
-        // Recompute bounds in cloneSlot space and seat boots directly onto the inner wood pedestal
-        Bounds fittedBounds = CalculateMeshBoundsRelativeTo(cloneSlot);
-        clone.transform.localPosition = new Vector3(
-            -fittedBounds.center.x,
-            -fittedBounds.min.y,
-            -fittedBounds.center.z
-        );
+        // Center the boots on the pedestal, accounting for the slot's rotation.
+        Vector3 bottom = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+        Vector3 offset = (cloneSlot.localPosition - bottom) * fitScale;
+        clone.transform.localPosition = Quaternion.Inverse(cloneSlot.localRotation) * offset;
 
         return clone;
     }
@@ -525,13 +549,13 @@ public class CheckpointGlassDisplay : MonoBehaviour
         return node.GetComponent<Camera>() != null || node.GetComponent<AudioListener>() != null;
     }
 
-    private static Bounds CalculateMeshBoundsRelativeTo(Transform root)
+    private static Bounds CalculateCloneBounds(Transform clone, Transform display)
     {
         Bounds combined = default;
         bool hasBounds = false;
-        Matrix4x4 rootWorldToLocal = root.worldToLocalMatrix;
+        Matrix4x4 rootWorldToLocal = display.worldToLocalMatrix;
 
-        MeshFilter[] filters = root.GetComponentsInChildren<MeshFilter>(true);
+        MeshFilter[] filters = clone.GetComponentsInChildren<MeshFilter>(true);
         foreach (MeshFilter filter in filters)
         {
             MeshRenderer renderer = filter.GetComponent<MeshRenderer>();
@@ -576,25 +600,103 @@ public class CheckpointGlassDisplay : MonoBehaviour
         return combined;
     }
 
-    private IEnumerator AnimateClonePopIn(Transform cloneTransform, Vector3 targetScale)
+    private IEnumerator StoreClone(Transform storage)
     {
-        float elapsed = 0f;
-        cloneTransform.localScale = Vector3.zero;
+        Transform platform = storage.Find("InnerWoodPlatform");
+        Transform roof = storage.Find("Glass_Top");
+        Transform rail = storage.Find("Frame_Top_F");
+        if (!platform || !roof || !rail)
+            yield break;
 
-        while (elapsed < PopInDuration)
+        Vector3 floor = platform.TransformPoint(Vector3.up * 0.5f);
+        Vector3 opening = roof.lossyScale;
+        opening.y = Vector3.Dot(rail.TransformPoint(Vector3.down * 0.5f) - floor, storage.up);
+        float finalScale = 0.94f * Mathf.Min(opening.x / fittedSize.x,
+            opening.y / fittedSize.y, opening.z / fittedSize.z);
+
+        yield return PlayTransfer(cloneSlot, StoreState);
+        if (!cloneSlot || !storage) yield break;
+        cloneSlot.SetParent(cloneSpace, true);
+        cloneSlot.localScale = Vector3.one * finalScale;
+        cloneSlot.position = floor;
+        cloneSlot.SetParent(storage, true);
+        if (statusLight) statusLight.transform.SetParent(storage, true);
+        stored = true;
+        storingClone = null;
+    }
+
+    public IEnumerator ReturnClone(Camera view)
+    {
+        if (!CanReturnClone) yield break;
+        if (view) FrameMachine(view);
+
+        // A fall immediately after saving can finish before the first trip does.
+        if (storingClone != null) yield return storingClone;
+        if (!this || !CanReturnClone || !stored) yield break;
+
+        // Only the visual hierarchy travels. The stored copy stays on its pedestal.
+        Transform replacement = Instantiate(cloneSlot, cloneSpace, true);
+        replacement.name = "ReturningPino";
+        Vector3 homeLight = statusLight ? statusLight.transform.position : Vector3.zero;
+        try
         {
-            if (cloneTransform == null)
-                yield break;
+            yield return PlayTransfer(replacement, ReturnState);
+        }
+        finally
+        {
+            if (statusLight)
+            {
+                statusLight.transform.SetParent(storageCapsule, true);
+                statusLight.transform.position = homeLight;
+            }
+            if (replacement)
+            {
+                replacement.gameObject.SetActive(false);
+                Destroy(replacement.gameObject);
+            }
+        }
+    }
 
-            elapsed += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01(elapsed / PopInDuration);
-            float ease = 1f - Mathf.Pow(1f - t, 3f);
-            cloneTransform.localScale = targetScale * ease;
-            yield return null;
+    private void FrameMachine(Camera view)
+    {
+        // View across the two chambers so the full arch and both platforms stay visible.
+        Vector3 across = Vector3.ProjectOnPlane(storageCapsule.position - capsule.position, Vector3.up);
+        Vector3 front = Vector3.Cross(Vector3.up, across).normalized;
+        if (front.sqrMagnitude < 0.01f) front = capsule.forward;
+        Bounds bounds = new Bounds(capsule.position, Vector3.zero);
+        bounds.Encapsulate(storageCapsule.position);
+        for (int i = 0; i <= 24; i++)
+            bounds.Encapsulate(transferPipe.Container.EvaluatePosition(i / 24f));
+        float padding = Mathf.Max(interiorSize.x, interiorSize.z) * 0.65f;
+        float halfHeight = Mathf.Max(bounds.extents.y + padding * 0.55f,
+            (across.magnitude * 0.5f + padding) / view.aspect);
+        float distance = padding + halfHeight / Mathf.Tan(view.fieldOfView * Mathf.Deg2Rad * 0.5f);
+        Vector3 offset = (front + Vector3.up * 0.12f).normalized * distance;
+        view.transform.SetPositionAndRotation(bounds.center + offset, Quaternion.LookRotation(-offset));
+    }
+
+    private IEnumerator PlayTransfer(Transform passenger, int state)
+    {
+        // The clips animate Carrier around the model's center. Pino's pivot is at his boots.
+        float unit = 1f / cloneAnimator.transform.lossyScale.y;
+        passenger.SetParent(carrier, true);
+        passenger.localScale = Vector3.one * unit;
+        passenger.localPosition = Vector3.down * (fittedSize.y * 0.5f * unit);
+        if (statusLight)
+        {
+            statusLight.transform.SetParent(carrier, false);
+            statusLight.transform.localPosition = Vector3.zero;
         }
 
-        if (cloneTransform != null)
-            cloneTransform.localScale = targetScale;
+        cloneAnimator.Play(state, 0, 0f);
+        yield return null;
+        while (cloneAnimator && cloneAnimator.isActiveAndEnabled)
+        {
+            AnimatorStateInfo current = cloneAnimator.GetCurrentAnimatorStateInfo(0);
+            if (current.fullPathHash != state || current.normalizedTime >= 1f)
+                break;
+            yield return null;
+        }
     }
 
     private static void CreateBoxPart(

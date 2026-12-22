@@ -25,6 +25,7 @@ public class FallDeath : MonoBehaviour
     private Vector3 checkpointPosition;
     private Quaternion checkpointRotation;
     private Transform currentCheckpointPoint;
+    private CheckpointGlassDisplay checkpointDisplay;
 
     [Header("Audio SFX")]
     public AudioClip deathSFX;
@@ -188,7 +189,7 @@ public class FallDeath : MonoBehaviour
         TrySetCheckpoint(point, snapToGround: false);
     }
 
-    public bool TrySetCheckpoint(Transform point, bool snapToGround)
+    public bool TrySetCheckpoint(Transform point, bool snapToGround, CheckpointGlassDisplay display = null)
     {
         if (point == null)
         {
@@ -210,6 +211,7 @@ public class FallDeath : MonoBehaviour
             return false;
 
         currentCheckpointPoint = point;
+        checkpointDisplay = display;
         checkpointPosition = newPosition;
         checkpointRotation = newRotation;
 
@@ -527,7 +529,30 @@ public class FallDeath : MonoBehaviour
         // Wait before respawning
         yield return new WaitForSecondsRealtime(DeathPoseHold);
 
-        // Respawn at checkpoint
+        // Keep controls and collision disabled until the replacement arrives.
+        if (checkpointDisplay != null && checkpointDisplay.CanReturnClone)
+        {
+            var hidden = new System.Collections.Generic.List<Renderer>();
+            foreach (Renderer part in bodyParts)
+            {
+                if (!part || part.forceRenderingOff || part is not MeshRenderer && part is not SkinnedMeshRenderer)
+                    continue;
+                hidden.Add(part);
+                part.forceRenderingOff = true;
+            }
+
+            try
+            {
+                Camera view = deathCamera ? deathCamera.GetComponent<Camera>() : null;
+                yield return checkpointDisplay.ReturnClone(view);
+            }
+            finally
+            {
+                foreach (Renderer part in hidden)
+                    if (part) part.forceRenderingOff = false;
+            }
+        }
+
         RespawnAtCheckpoint();
     }
 

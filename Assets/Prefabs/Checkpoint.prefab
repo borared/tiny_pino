@@ -20,6 +20,40 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!1001 &1895754001
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 970570972}
+    m_Modifications:
+    - target: {fileID: 691156919, guid: 9ffd107a0c378813425711d59c007e4a, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 691156919, guid: 9ffd107a0c378813425711d59c007e4a, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.15625
+      objectReference: {fileID: 0}
+    - target: {fileID: 691156919, guid: 9ffd107a0c378813425711d59c007e4a, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1.34615385
+      objectReference: {fileID: 0}
+    - target: {fileID: 691156919, guid: 9ffd107a0c378813425711d59c007e4a, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.15625
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 9ffd107a0c378813425711d59c007e4a, type: 3}
+--- !u!4 &1895754002 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 691156919, guid: 9ffd107a0c378813425711d59c007e4a, type: 3}
+  m_PrefabInstance: {fileID: 1895754001}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &970570972
 Transform:
   m_ObjectHideFlags: 0
@@ -34,6 +68,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 691156919}
+  - {fileID: 1895754002}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &970570971
@@ -132,12 +167,7 @@ MonoBehaviour:
   oneTimeOnly: 0
   enableGlassBoxClone: 1
   showEmptyGlassBox: 1
-  matchCheckpointShape: 1
-  glassBoxScaleMultiplier: 1.15
-  glassBoxHeightRatio: 1.4
-  glassBoxPoint: {fileID: 0}
-  glassBoxSize: {x: 9.2, y: 12.88, z: 9.2}
-  glassBoxPositionOffset: {x: 0, y: 0, z: 0}
+  capsule: {fileID: 1895754002}
   showSavedBanner: 1
   savedBannerMessage: CHECKPOINT SAVED!
   checkpointSFX: {fileID: 0}
