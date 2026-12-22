@@ -11,6 +11,9 @@ public class ObjectiveTrigger : MonoBehaviour
 {
     [SerializeField] private ObjectiveStep step = ObjectiveStep.StackBoxes;
 
+    /// <summary>The objective this trigger ticks off.</summary>
+    public ObjectiveStep Step => step;
+
     [Tooltip("Extra distance around the box that still counts as touching it.")]
     [SerializeField, Min(0f)] private float reach = 0.5f;
 

@@ -46,11 +46,36 @@ public class SceneFader : MonoBehaviour
         active.StartCoroutine(active.Run(path, fadeOutSeconds, fadeInSeconds));
     }
 
-    private void BuildOverlay()
+    /// <summary>
+    /// Fades the screen to black and keeps it black, without loading a scene, then runs onBlack.
+    /// The black sits just under sorting order short.MaxValue, so a menu set to that order shows on top.
+    /// The sound is left alone.
+    /// </summary>
+    public static void FadeToBlack(float seconds, System.Action onBlack)
+    {
+        GameObject faderObject = new GameObject("FadeToBlack");
+        SceneFader fader = faderObject.AddComponent<SceneFader>();
+        fader.BuildOverlay(short.MaxValue - 1);
+        fader.StartCoroutine(fader.RunToBlack(seconds, onBlack));
+    }
+
+    private IEnumerator RunToBlack(float seconds, System.Action onBlack)
+    {
+        for (float time = 0f; time < seconds; time += Time.unscaledDeltaTime)
+        {
+            overlay.color = new Color(0f, 0f, 0f, Mathf.SmoothStep(0f, 1f, time / seconds));
+            yield return null;
+        }
+
+        overlay.color = Color.black;
+        onBlack?.Invoke();
+    }
+
+    private void BuildOverlay(int sortingOrder = short.MaxValue)
     {
         Canvas canvas = gameObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = short.MaxValue; // above every menu and the objective note
+        canvas.sortingOrder = sortingOrder; // by default above every menu and the objective note
 
         GameObject black = new GameObject("Black", typeof(RectTransform));
         black.transform.SetParent(transform, false);

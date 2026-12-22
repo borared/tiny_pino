@@ -51,6 +51,12 @@ public class PullableToy : MonoBehaviour
     [Tooltip("Mass while towed: higher pushes cardboard boxes aside more easily.")]
     [SerializeField, Min(0.1f)] private float mass = 50f;
 
+    [Header("Objective")]
+    [Tooltip("Tick on the toy that hides the way out (the teddy bear). Pulling it far enough crosses off 'Move the teddy bear'.")]
+    [SerializeField] private bool countsForObjective = false;
+    [Tooltip("How far the toy must be pulled from where it started to count as moved.")]
+    [SerializeField, Min(0f)] private float objectiveMoveDistance = 1f;
+
     [Header("Audio SFX")]
     [Tooltip("Sound played when Pino grabs the toy (optional).")]
     public AudioClip grabSFX;
@@ -69,6 +75,8 @@ public class PullableToy : MonoBehaviour
     // Any lean the model was placed with, kept as it turns.
     private Quaternion placedTilt;
     private float airTime;
+    private Vector3 startPosition;
+    private bool objectiveDone;
 
     public bool IsGrabbed => dragger != null;
     public bool CanGrab => !IsGrabbed && isActiveAndEnabled;
@@ -101,6 +109,7 @@ public class PullableToy : MonoBehaviour
         placedTilt = Quaternion.Inverse(Quaternion.Euler(0f, heading, 0f)) * transform.rotation;
         // Solid but immovable until Pino grabs it.
         body.isKinematic = true;
+        startPosition = body.position;
     }
 
     void OnEnable() => toys.Add(this);
@@ -252,6 +261,13 @@ public class PullableToy : MonoBehaviour
         if (distance > towLength)
             velocity = toPlayer / distance * ((distance - towLength) / Time.fixedDeltaTime);
         body.linearVelocity = velocity;
+
+        if (countsForObjective && !objectiveDone &&
+            Flat(body.position - startPosition).sqrMagnitude >= objectiveMoveDistance * objectiveMoveDistance)
+        {
+            objectiveDone = true;
+            ObjectiveNote.Complete(ObjectiveStep.MoveTeddyBear);
+        }
 
         // Swing round toward Pino at a limited turn speed, like a trailer behind a truck.
         if (distance > 0.0001f)

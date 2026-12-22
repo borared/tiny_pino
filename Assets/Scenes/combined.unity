@@ -4429,7 +4429,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  m_RenderShadows: 0
+  m_RenderShadows: 1
   m_RequiresDepthTextureOption: 2
   m_RequiresOpaqueTextureOption: 2
   m_CameraType: 0
@@ -17134,6 +17134,8 @@ MonoBehaviour:
   fanRotation: {fileID: 716445059}
   ropeClimbSpeed: 12
   ropeClimbCycleDistance: 8
+  ventWalkSFX: {fileID: 8300000, guid: c3f8a12e5d494b709c6e2f8a1d3b5e90, type: 3}
+  ventWalkVolume: 1
 --- !u!114 &1494712157
 MonoBehaviour:
   m_ObjectHideFlags: 0

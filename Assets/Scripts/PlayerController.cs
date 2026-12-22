@@ -95,6 +95,13 @@ public class PlayerController : MonoBehaviour
     private float grabAgainAt;
     private float ropeClimbPhase;
 
+    [Header("Vent Walking SFX")]
+    [Tooltip("Looping sound played while walking inside a vent.")]
+    public AudioClip ventWalkSFX;
+    [Range(0f, 1f)] public float ventWalkVolume = 1f;
+    private AudioSource ventWalkSource;
+    private bool standingOnVent;
+
     public bool IsHoldingRope => heldRopePath != null;
     public bool CanGrabRope => !IsHoldingRope && Time.time >= grabAgainAt;
 
@@ -130,6 +137,18 @@ public class PlayerController : MonoBehaviour
         }
         if (rightHand != null)
             initialRightHandRot = rightHand.localRotation;
+
+        ventWalkSource = gameObject.AddComponent<AudioSource>();
+        ventWalkSource.playOnAwake = false;
+        ventWalkSource.loop = true;
+        ventWalkSource.spatialBlend = 0f;
+    }
+
+    void OnDisable()
+    {
+        standingOnVent = false;
+        if (ventWalkSource != null && ventWalkSource.isPlaying)
+            ventWalkSource.Stop();
     }
 
     void Update()
@@ -155,7 +174,12 @@ public class PlayerController : MonoBehaviour
 
         walkDirection = transform.TransformDirection(direction.normalized);
 
-        if (IsHoldingRope) return;
+        if (IsHoldingRope)
+        {
+            if (ventWalkSource != null && ventWalkSource.isPlaying)
+                ventWalkSource.Stop();
+            return;
+        }
 
         // Check if player is standing on a narrow/slippery stick
         CheckGroundSurface();
@@ -249,6 +273,7 @@ public class PlayerController : MonoBehaviour
         }
 
         HandleBodyRotationAndLegs(direction);
+        UpdateVentWalkSFX(direction);
     }
 
     // While towing, drop the part of the walk that would bring Pino closer than HoldDistance
@@ -507,15 +532,64 @@ public class PlayerController : MonoBehaviour
         groundNormal = Vector3.up;
 
         Vector3 origin = transform.position + Vector3.up * 0.2f;
+        standingOnVent = false;
         float checkDist = 0.6f;
 
         if (Physics.SphereCast(origin, 0.25f, Vector3.down, out RaycastHit hit, checkDist, groundCheckLayers, QueryTriggerInteraction.Ignore))
         {
             groundNormal = hit.normal;
             activeSlipperyStick = hit.collider.GetComponentInParent<SlipperyStick>();
+            standingOnVent = IsVentSurface(hit.collider.transform);
 
             if (controller.isGrounded)
                 ObjectiveNote.ReportGround(hit.collider, transform.position);
+        }
+
+        if (!standingOnVent && controller != null)
+        {
+            Vector3 feetOrigin = new Vector3(controller.bounds.center.x, controller.bounds.min.y + 0.5f, controller.bounds.center.z);
+            RaycastHit[] hits = Physics.RaycastAll(feetOrigin, Vector3.down, 2.5f, groundCheckLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Transform hitTransform = hits[i].collider.transform;
+                if (hitTransform.IsChildOf(transform))
+                    continue;
+
+                if (IsVentSurface(hitTransform))
+                {
+                    standingOnVent = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    private static bool IsVentSurface(Transform t)
+    {
+        while (t != null)
+        {
+            if (t.name.IndexOf("vent", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+            t = t.parent;
+        }
+        return false;
+    }
+
+    private void UpdateVentWalkSFX(Vector3 inputDirection)
+    {
+        if (ventWalkSFX == null || ventWalkSource == null)
+            return;
+
+        bool walkingInVent = standingOnVent && controller.isGrounded && !IsHoldingRope && inputDirection.sqrMagnitude > 0.01f;
+        if (walkingInVent && !ventWalkSource.isPlaying)
+        {
+            ventWalkSource.clip = ventWalkSFX;
+            ventWalkSource.volume = ventWalkVolume;
+            ventWalkSource.Play();
+        }
+        else if (!walkingInVent && ventWalkSource.isPlaying)
+        {
+            ventWalkSource.Stop();
         }
     }
 
@@ -535,6 +609,10 @@ public class PlayerController : MonoBehaviour
         if (fanSurface != null && hit.collider.transform.IsChildOf(fanSurface) && hit.moveDirection.y < 0f && hit.normal.y > 0.5f)
         {
             touchedFanBelow = true;
+        }
+        if (hit.normal.y > 0.5f && IsVentSurface(hit.collider.transform))
+        {
+            standingOnVent = true;
         }
         //box
         if (!collectingBoxContacts)
@@ -589,6 +667,9 @@ public class PlayerController : MonoBehaviour
         jumpArmRaiseProgress = 0f;
         jumpingWithFan = false;
         touchedFanBelow = false;
+        standingOnVent = false;
+        if (ventWalkSource != null && ventWalkSource.isPlaying)
+            ventWalkSource.Stop();
     }
 
     public void ResetMovementState()
@@ -602,6 +683,9 @@ public class PlayerController : MonoBehaviour
         jumpArmRaiseProgress = 0f;
         jumpingWithFan = false;
         touchedFanBelow = false;
+        standingOnVent = false;
+        if (ventWalkSource != null && ventWalkSource.isPlaying)
+            ventWalkSource.Stop();
         heldRopePath = null;
         grabAgainAt = 0f;
         legCycleTime = 0f;
