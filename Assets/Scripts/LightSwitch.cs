@@ -121,6 +121,7 @@ public class LightSwitch : MonoBehaviour
     private Volume darkVolume;
     private VolumeProfile darkProfile;
     private ColorAdjustments darkAdjustments;
+    public float RoomPostExposure => darkAdjustments != null ? darkAdjustments.postExposure.value : 0f;
     private float sceneExposure;
 
     void Awake()

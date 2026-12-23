@@ -39,6 +39,9 @@ public class CheckpointGlassDisplay : MonoBehaviour
     private Transform cloneSlot;
     private GameObject pinoClone;
     private TextMeshPro worldLabelText;
+    private LightSwitch roomLight;
+    private Material labelMaterial;
+    private float lastExposure = float.NaN;
     private Light statusLight;
     private float baseLightIntensity;
     private bool isActivated;
@@ -97,10 +100,21 @@ public class CheckpointGlassDisplay : MonoBehaviour
     {
         if (worldLabelText != null && worldLabelText.gameObject.activeInHierarchy)
         {
+            // Limit the boost so the bedroom's bloom doesn't wash out the letters.
+            float exposure = roomLight ? Mathf.Min(0f, roomLight.RoomPostExposure) : 0f;
+            if (exposure != lastExposure)
+            {
+                float gain = Mathf.Min(1.6f, Mathf.Pow(2f, -exposure));
+                labelMaterial.SetVector(ShaderUtilities.ID_FaceColor, new Vector4(gain, gain, gain, 1f));
+                lastExposure = exposure;
+            }
+
             Camera cam = Camera.main;
             if (cam != null)
             {
                 Vector3 toCam = worldLabelText.transform.position - cam.transform.position;
+                float visibility = Mathf.InverseLerp(65f, 35f, toCam.magnitude);
+                worldLabelText.alpha = Mathf.SmoothStep(0f, 1f, visibility);
                 toCam.y = 0f;
                 if (toCam.sqrMagnitude > 0.001f)
                     worldLabelText.transform.rotation = Quaternion.LookRotation(toCam.normalized, Vector3.up);
@@ -123,7 +137,9 @@ public class CheckpointGlassDisplay : MonoBehaviour
         if (worldLabelText != null)
         {
             worldLabelText.text = activated ? activatedLabel : unactivatedLabel;
-            worldLabelText.color = activated ? savedLightColor : idleLightColor;
+            worldLabelText.color = activated
+                ? new Color32(140, 255, 177, 255)
+                : new Color32(100, 244, 255, 255);
         }
 
         if (statusLight != null)
@@ -222,6 +238,11 @@ public class CheckpointGlassDisplay : MonoBehaviour
             ObjectiveNoteStyle style = Resources.Load<ObjectiveNoteStyle>("UI/ObjectiveNoteStyle");
             if (style != null && style.font != null)
                 worldLabelText.font = style.font;
+
+            worldLabelText.outlineWidth = 0.2f;
+            worldLabelText.outlineColor = new Color32(8, 17, 34, 255);
+            labelMaterial = worldLabelText.fontMaterial;
+            roomLight = FindFirstObjectByType<LightSwitch>();
         }
 
         SetActivatedVisualState(false);
