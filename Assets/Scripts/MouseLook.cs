@@ -67,6 +67,20 @@ public class MouseLook : MonoBehaviour
             playerPickup = player.GetComponent<PlayerPickup>();
 
         CachePlayerColliders();
+
+        ApplyFieldOfView(GameSettings.FieldOfView);
+        GameSettings.FieldOfViewChanged += ApplyFieldOfView;
+    }
+
+    void OnDestroy()
+    {
+        GameSettings.FieldOfViewChanged -= ApplyFieldOfView;
+    }
+
+    private void ApplyFieldOfView(float fieldOfView)
+    {
+        if (cameraTransform != null && cameraTransform.TryGetComponent(out Camera cam))
+            cam.fieldOfView = fieldOfView;
     }
 
     void OnValidate()
@@ -123,7 +137,7 @@ public class MouseLook : MonoBehaviour
             return;
         }
 
-        Vector2 look = mouse.delta.ReadValue() * sensitivity;
+        Vector2 look = mouse.delta.ReadValue() * (sensitivity * GameSettings.MouseSensitivity);
 
         // Turn the whole player left and right.
         if (player != null)

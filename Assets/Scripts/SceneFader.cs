@@ -14,7 +14,6 @@ public class SceneFader : MonoBehaviour
     private static SceneFader active;
 
     private Image overlay;
-    private float startVolume = 1f;
 
     public static bool IsFading => active != null;
 
@@ -92,7 +91,6 @@ public class SceneFader : MonoBehaviour
 
     private IEnumerator Run(string path, float fadeOutSeconds, float fadeInSeconds)
     {
-        startVolume = AudioListener.volume;
         yield return Fade(0f, 1f, fadeOutSeconds);
 
         Time.timeScale = 1f;
@@ -101,7 +99,7 @@ public class SceneFader : MonoBehaviour
         yield return null; // let the new scene set itself up under the black screen
 
         yield return Fade(1f, 0f, fadeInSeconds);
-        AudioListener.volume = startVolume;
+        GameSettings.SoundFade = 1f;
         active = null;
         Destroy(gameObject);
     }
@@ -120,7 +118,7 @@ public class SceneFader : MonoBehaviour
     private void SetDarkness(float darkness)
     {
         overlay.color = new Color(0f, 0f, 0f, darkness);
-        AudioListener.volume = startVolume * (1f - darkness);
+        GameSettings.SoundFade = 1f - darkness;
     }
 
     private static IEnumerator LoadScene(string path)

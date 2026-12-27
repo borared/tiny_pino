@@ -26,12 +26,17 @@ public class PauseMenuManager : MonoBehaviour
         animator.enabled = false;
         canvas = GetComponent<Canvas>();
         canvasGroup = GetComponent<CanvasGroup>();
+        SettingsMenuButton.AttachTo(gameObject);
         SetMenuVisible(false);
     }
 
     private void Update()
     {
         if (Keyboard.current?.escapeKey.wasPressedThisFrame != true)
+            return;
+
+        // The settings panel closes itself, back to this menu.
+        if (SettingsMenu.IsOpen)
             return;
 
         // Esc closes the unscrew pop-up instead of pausing.

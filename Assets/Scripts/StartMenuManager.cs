@@ -9,6 +9,9 @@ public class MainMenuManager : MonoBehaviour
 {
     private static string startImmediatelyScenePath;
 
+    // The lose menu uses this script too; only the start menu gets a Settings button.
+    private const string StartMenuName = "StartMenu";
+
     [Header("Menu Panel / Canvas")]
     [Tooltip("The menu GameObject to hide when the game starts.")]
     public GameObject menuPanel;
@@ -61,6 +64,9 @@ public class MainMenuManager : MonoBehaviour
             StartGame();
             return;
         }
+
+        if (gameObject.name == StartMenuName)
+            SettingsMenuButton.AttachTo(menuPanel);
 
         // Freeze player movement and camera look while in the menu
         if (playerController != null)

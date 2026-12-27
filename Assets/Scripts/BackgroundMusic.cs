@@ -60,17 +60,19 @@ public class BackgroundMusic : MonoBehaviour
         src.playOnAwake = false;
         src.loop = loop;
         src.spatialBlend = 0f;
+        src.ignoreListenerVolume = true; // that's the sound effects' volume; see GameSettings
         if (musicClip != null)
             src.clip = musicClip;
     }
 
+    // The player's music setting scales both sources, so it also works on boosted music.
     private void ApplyVolume()
     {
         if (audioSource != null)
-            audioSource.volume = Mathf.Clamp01(volume);
+            audioSource.volume = Mathf.Clamp01(volume) * GameSettings.MusicGain;
 
         if (audioSourceBoost != null)
-            audioSourceBoost.volume = Mathf.Clamp01(volume - 1f);
+            audioSourceBoost.volume = Mathf.Clamp01(volume - 1f) * GameSettings.MusicGain;
     }
 
     void Start()
@@ -104,13 +106,13 @@ public class BackgroundMusic : MonoBehaviour
     }
 
     /// <summary>
-    /// Change volume dynamically (e.g. from pause menus / settings).
+    /// Change this track's own volume (0 to 3, like the Inspector slider).
+    /// The player's music setting is separate: see GameSettings.MusicVolume.
     /// </summary>
     public void SetVolume(float newVolume)
     {
-        volume = Mathf.Clamp01(newVolume);
-        if (audioSource != null)
-            audioSource.volume = volume;
+        volume = Mathf.Clamp(newVolume, 0f, 3f);
+        ApplyVolume();
     }
 
     /// <summary>
