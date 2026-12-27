@@ -40,6 +40,7 @@ public class WinMenuManager : MonoBehaviour
         goalReached = true;
         // Reaching the goal finishes the level, whichever level this is.
         ObjectiveNote.CompleteAll();
+        GameTimer.FinishLevel();
 
         if (playerController != null)
             playerController.enabled = false;

@@ -125,6 +125,12 @@ public class PlayerController : MonoBehaviour
     public float JumpSpeed => Mathf.Sqrt(Mathf.Max(0f, jumpHeight * -2f * gravity));
     public Vector3 LocalWalk => transform.InverseTransformDirection(walkDirection) * SpeedMultiplier;
 
+    // Runs when the player first gets control: at once, or when the start menu lets go.
+    void Start()
+    {
+        GameTimer.StartLevel(gameObject.scene);
+    }
+
     void Awake()
     {
         controller = GetComponent<CharacterController>();

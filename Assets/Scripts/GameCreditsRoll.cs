@@ -169,7 +169,13 @@ public class GameCreditsRoll : MonoBehaviour
         TextMeshProUGUI tmp = textObj.GetComponent<TextMeshProUGUI>();
         if (font != null)
             tmp.font = font;
-        tmp.text = creditsText;
+        // The run's time and deaths lead the roll, above the credits themselves.
+        tmp.text =
+            "<size=75%><color=#AAAAAA>YOUR TIME</color></size>\n" +
+            $"<size=160%><b>{GameTimer.FinalTime}</b></size>\n\n" +
+            "<size=75%><color=#AAAAAA>DEATHS</color></size>\n" +
+            $"<size=160%><b>{GameTimer.Deaths}</b></size>\n\n\n" +
+            creditsText;
         tmp.fontSize = 46f;
         tmp.lineSpacing = 18f;
         tmp.alignment = TextAlignmentOptions.Center;

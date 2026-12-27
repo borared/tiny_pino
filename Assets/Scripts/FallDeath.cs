@@ -385,6 +385,7 @@ public class FallDeath : MonoBehaviour
             return;
 
         isDead = true;
+        GameTimer.CountDeath();
 
         Bounds capsuleBounds = characterController != null
             ? characterController.bounds
