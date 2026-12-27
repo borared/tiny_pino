@@ -28,8 +28,16 @@ public class MouseLook : MonoBehaviour
     [Tooltip("Speed of camera adjustment when pulling in or extending back out.")]
     public float smoothSpeed = 20f;
 
+    // Throw
+    public Vector2 aimOffset = new Vector2(0f, 1f);
+    public float aimMoveSpeed = 6f;
+
+    private Vector3 defaultPivotLocalPos;
+    private float aimBlend;
+
     private float pitch;
     private Vector3 defaultCameraLocalPos;
+    private Quaternion defaultCameraLocalRot = Quaternion.identity;
     private Vector3 localDirection;
     private float defaultDistance;
     private float currentDistance;
@@ -39,6 +47,7 @@ public class MouseLook : MonoBehaviour
 
     void Awake()
     {
+        defaultPivotLocalPos = transform.localPosition;
         if (cameraTransform == null)
         {
             Camera cam = GetComponentInChildren<Camera>();
@@ -49,6 +58,7 @@ public class MouseLook : MonoBehaviour
         if (cameraTransform != null)
         {
             defaultCameraLocalPos = cameraTransform.localPosition;
+            defaultCameraLocalRot = cameraTransform.localRotation;
             defaultDistance = defaultCameraLocalPos.magnitude;
             localDirection = defaultDistance > 0.001f ? defaultCameraLocalPos.normalized : Vector3.back;
             currentDistance = defaultDistance;
@@ -130,7 +140,25 @@ public class MouseLook : MonoBehaviour
 
     void LateUpdate()
     {
+        ApplyAimOffset();
         HandleCameraCollision();
+    }
+
+    private void ApplyAimOffset()
+    {
+        bool aiming = playerPickup != null && playerPickup.IsAimingThrow;
+        aimBlend = Mathf.MoveTowards(aimBlend, aiming ? 1f : 0f, Time.deltaTime * aimMoveSpeed);
+        float smooth = Mathf.SmoothStep(0f, 1f, aimBlend); // eases in and out
+
+        Vector3 right = player != null ? player.right : transform.right;
+        Vector3 worldOffset = (right * aimOffset.x + Vector3.up * aimOffset.y) * smooth;
+
+        // PlayerPino has a squashed scale (0.56, 0.45, 0.47), so convert the
+        // world offset into the parent's local space or it comes out squashed too
+        Transform parent = transform.parent;
+        Vector3 localOffset = parent != null ? parent.InverseTransformVector(worldOffset) : worldOffset;
+
+        transform.localPosition = defaultPivotLocalPos + localOffset;
     }
 
     private void HandleCameraCollision()
@@ -209,6 +237,21 @@ public class MouseLook : MonoBehaviour
         currentDistance = Mathf.Lerp(currentDistance, targetLocalDist, Time.deltaTime * lerpFactor);
 
         cameraTransform.localPosition = localDirection * currentDistance;
+    }
+
+    public void ResetLook()
+    {
+        pitch = 0f;
+        aimBlend = 0f;
+        currentDistance = defaultDistance;
+        transform.localPosition = defaultPivotLocalPos;
+        transform.localRotation = Quaternion.identity;
+
+        if (cameraTransform != null)
+        {
+            cameraTransform.localPosition = defaultCameraLocalPos;
+            cameraTransform.localRotation = defaultCameraLocalRot;
+        }
     }
 }
 

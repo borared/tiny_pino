@@ -11,6 +11,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/combined.unity
     guid: 5ea59f8f081a3e64f99009fab3b8b76c
+  - enabled: 1
+    path: Assets/Scenes/Bedroom.unity
+    guid: 36eeb3c9d2f71b54d922cf511a9d8bad
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0
