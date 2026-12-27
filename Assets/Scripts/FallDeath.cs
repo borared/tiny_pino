@@ -8,6 +8,10 @@ public class FallDeath : MonoBehaviour
     private const float FlopDuration = 0.35f;
     private const float DeathPoseHold = 0.75f;
 
+    // The pancake starts just before the flop ends, then wobbles for a moment.
+    private const float SplatStart = FlopDuration * 0.75f;
+    private const float SplatDuration = 0.55f;
+
     [Header("Fall Settings")]
     [SerializeField, Min(0.1f)]
     private float lethalFallDistance = 4f;
@@ -17,6 +21,17 @@ public class FallDeath : MonoBehaviour
 
     [SerializeField]
     private GameObject loseMenu;
+
+    [Header("Pancake Death")]
+    [Tooltip("How thick Pino is once flattened. 1 is his normal thickness.")]
+    [SerializeField, Range(0.03f, 1f)]
+    private float pancakeThickness = 0.08f;
+
+    [Tooltip("How much wider Pino spreads out when flattened.")]
+    [SerializeField, Range(1f, 2f)]
+    private float pancakeSpread = 1.25f;
+
+    private Vector3 normalScale;
 
     [Header("Checkpoint Settings")]
     [SerializeField]
@@ -59,6 +74,7 @@ public class FallDeath : MonoBehaviour
 
     private void Awake()
     {
+        normalScale = transform.localScale;
         characterController = GetComponent<CharacterController>();
         playerController = GetComponent<PlayerController>();
         playerPickup = GetComponent<PlayerPickup>();
@@ -298,6 +314,7 @@ public class FallDeath : MonoBehaviour
             checkpointPosition,
             checkpointRotation
         );
+        transform.localScale = normalScale;
 
         // Restore original limb rotations
         if (limbPivots != null &&
@@ -487,6 +504,12 @@ public class FallDeath : MonoBehaviour
                 }
             }
 
+            // Lying face down, Pino's forward axis points into the floor, so that's the one to flatten.
+            float splat = Splat(elapsed - SplatStart);
+            float spread = Mathf.LerpUnclamped(1f, pancakeSpread, splat);
+            float thickness = Mathf.Max(0.03f, Mathf.LerpUnclamped(1f, pancakeThickness, splat));
+            transform.localScale = Vector3.Scale(normalScale, new Vector3(spread, spread, thickness));
+
             // Rest body on floor
             RestOnFloor(
                 bodyParts,
@@ -518,7 +541,7 @@ public class FallDeath : MonoBehaviour
                 );
             }
 
-            if (elapsed >= FlopDuration)
+            if (elapsed >= SplatStart + SplatDuration)
                 break;
 
             yield return null;
@@ -554,6 +577,14 @@ public class FallDeath : MonoBehaviour
         }
 
         RespawnAtCheckpoint();
+    }
+
+    // 0 is Pino's normal shape and 1 is a pancake. Goes a little past 1 and wobbles back.
+    private static float Splat(float time)
+    {
+        if (time <= 0f)
+            return 0f;
+        return 1f - Mathf.Exp(-9f * time) * Mathf.Cos(22f * time);
     }
 
     // =====================================

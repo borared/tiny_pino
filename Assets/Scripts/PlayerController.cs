@@ -51,6 +51,7 @@ public class PlayerController : MonoBehaviour
     private Quaternion initialLeftLegRot;
     private Quaternion initialRightLegRot;
     private float legCycleTime;
+    private PinoBounce bounce;
 
     [Header("Hand Animation (Walking & Jumping)")]
     public Transform leftHand;
@@ -66,6 +67,15 @@ public class PlayerController : MonoBehaviour
     private float jumpArmRaiseProgress;
     private Quaternion jumpStartLeftHandRot;
     private Quaternion jumpStartRightHandRot;
+
+    [Header("Hand Animation (Falling)")]
+    [Tooltip("How fast the arms flap like wings while falling.")]
+    public float fallFlapSpeed = 21f;
+    [Tooltip("How far the arms flap up and down from level, in degrees.")]
+    public float fallFlapAngle = 55f;
+    private bool flapping;
+    private float flapPhase;
+    private float flapSpread;
 
     [Header("Hand Animation (Carry / Pickup Box)")]
     [Tooltip("Arm pitch forward when carrying a box (in front of chest).")]
@@ -105,6 +115,16 @@ public class PlayerController : MonoBehaviour
     public bool IsHoldingRope => heldRopePath != null;
     public bool CanGrabRope => !IsHoldingRope && Time.time >= grabAgainAt;
 
+    // What PinoBounce needs to know to squash and wobble the body.
+    public bool IsWalking { get; private set; }
+    public bool IsCarrying => playerPickup != null && (playerPickup.IsHoldingBox || playerPickup.IsDraggingToy);
+    public float StridePhase => legCycleTime;
+    /// <summary>1 while the arms push down hardest in a fall, -1 while they pull back up, 0 when not falling.</summary>
+    public float FlapPush => flapping ? -Mathf.Cos(flapPhase) * flapSpread : 0f;
+    public float VerticalVelocity => verticalVelocity;
+    public float JumpSpeed => Mathf.Sqrt(Mathf.Max(0f, jumpHeight * -2f * gravity));
+    public Vector3 LocalWalk => transform.InverseTransformDirection(walkDirection) * SpeedMultiplier;
+
     void Awake()
     {
         controller = GetComponent<CharacterController>();
@@ -137,6 +157,10 @@ public class PlayerController : MonoBehaviour
         }
         if (rightHand != null)
             initialRightHandRot = rightHand.localRotation;
+
+        if (!TryGetComponent(out bounce))
+            bounce = gameObject.AddComponent<PinoBounce>();
+        bounce.Setup(this);
 
         ventWalkSource = gameObject.AddComponent<AudioSource>();
         ventWalkSource.playOnAwake = false;
@@ -323,6 +347,7 @@ public class PlayerController : MonoBehaviour
     private void HandleBodyRotationAndLegs(Vector3 inputDirection)
     {
         bool isMoving = inputDirection.sqrMagnitude > 0.01f && controller.isGrounded && !IsHoldingRope;
+        IsWalking = isMoving;
 
         // 1. Rotate visual body towards movement direction (Free camera / non-shiftlock)
         Vector3 facing = FaceTarget != null ? FaceTarget.position - transform.position : walkDirection;
@@ -339,7 +364,19 @@ public class PlayerController : MonoBehaviour
         // 2. Procedural leg & arm animation (Walking, Jumping & Box Carry)
         bool animateJump = jumpedFromGround && !controller.isGrounded;
         // Dragging a toy uses the same arms-forward pose as carrying a box.
-        bool carryingBox = playerPickup != null && (playerPickup.IsHoldingBox || playerPickup.IsDraggingToy);
+        bool carryingBox = IsCarrying;
+
+        // A normal jump lands at the speed it took off with, so its arms stay thrown up all the way.
+        // Falling faster than that means Pino dropped below where he jumped from.
+        float fallSpeed = controller.isGrounded ? 0f : -verticalVelocity;
+        bool falling = !carryingBox && fallSpeed > JumpSpeed * (jumpedFromGround ? 1.25f : 0.35f);
+        if (falling && !flapping)
+        {
+            // After a jump the arms are already up, so start at the top of a wing beat.
+            flapPhase = jumpedFromGround ? Mathf.PI * 0.5f : 0f;
+            flapSpread = jumpedFromGround ? 1f : 0f;
+        }
+        flapping = falling;
 
         if (!animateJump || carryingBox)
             jumpArmRaiseProgress = 0f;
@@ -376,6 +413,23 @@ public class PlayerController : MonoBehaviour
                 if (rightLeg != null)
                     rightLeg.localRotation = Quaternion.Slerp(rightLeg.localRotation, initialRightLegRot, returnSpeed);
             }
+        }
+        else if (flapping)
+        {
+            // Beat both arms together like wings, as if Pino could fly out of the fall.
+            flapPhase += Time.deltaTime * fallFlapSpeed;
+            flapSpread = Mathf.Lerp(flapSpread, 1f, 1f - Mathf.Exp(-14f * Time.deltaTime));
+            float blend = 1f - Mathf.Exp(-40f * Time.deltaTime);
+
+            if (leftHand != null)
+                SetLeftHandPose(Quaternion.Slerp(leftHandPose, FlapPose(-1f) * initialLeftHandRot, blend));
+            if (rightHand != null)
+                rightHand.localRotation = Quaternion.Slerp(rightHand.localRotation, FlapPose(1f) * initialRightHandRot, blend);
+
+            if (leftLeg != null)
+                leftLeg.localRotation = Quaternion.Slerp(leftLeg.localRotation, initialLeftLegRot, Time.deltaTime * 12f);
+            if (rightLeg != null)
+                rightLeg.localRotation = Quaternion.Slerp(rightLeg.localRotation, initialRightLegRot, Time.deltaTime * 12f);
         }
         else if (animateJump)
         {
@@ -415,18 +469,21 @@ public class PlayerController : MonoBehaviour
             legCycleTime += Time.deltaTime * legSwingSpeed;
             float swing = Mathf.Sin(legCycleTime);
 
+            // Ease into the swing, so landing in a run doesn't snap the raised arms down in one frame.
+            float swingBlend = 1f - Mathf.Exp(-22f * Time.deltaTime);
+
             // Legs swing alternately
             if (leftLeg != null)
-                leftLeg.localRotation = initialLeftLegRot * Quaternion.Euler(swing * legSwingAngle, 0f, 0f);
+                leftLeg.localRotation = Quaternion.Slerp(leftLeg.localRotation, initialLeftLegRot * Quaternion.Euler(swing * legSwingAngle, 0f, 0f), swingBlend);
             if (rightLeg != null)
-                rightLeg.localRotation = initialRightLegRot * Quaternion.Euler(-swing * legSwingAngle, 0f, 0f);
+                rightLeg.localRotation = Quaternion.Slerp(rightLeg.localRotation, initialRightLegRot * Quaternion.Euler(-swing * legSwingAngle, 0f, 0f), swingBlend);
 
             // Each arm swings opposite the leg on the same side.
             float armSwing = swing * handSwingAngle;
             if (leftHand != null)
-                SetLeftHandPose(initialLeftHandRot * Quaternion.Euler(-armSwing, 0f, 0f));
+                SetLeftHandPose(Quaternion.Slerp(leftHandPose, initialLeftHandRot * Quaternion.Euler(-armSwing, 0f, 0f), swingBlend));
             if (rightHand != null)
-                rightHand.localRotation = initialRightHandRot * Quaternion.Euler(armSwing, 0f, 0f);
+                rightHand.localRotation = Quaternion.Slerp(rightHand.localRotation, initialRightHandRot * Quaternion.Euler(armSwing, 0f, 0f), swingBlend);
         }
         else
         {
@@ -444,6 +501,16 @@ public class PlayerController : MonoBehaviour
             if (rightHand != null)
                 rightHand.localRotation = Quaternion.Slerp(rightHand.localRotation, initialRightHandRot, returnSpeed);
         }
+    }
+
+    // side is -1 for the left arm and 1 for the right.
+    private Quaternion FlapPose(float side)
+    {
+        // The arms rest about 20 degrees out from the body, so 70 more holds them level.
+        float lift = (70f + Mathf.Sin(flapPhase) * fallFlapAngle) * flapSpread;
+        // Reach forward a little on the way down and back on the way up, like a real wing beat.
+        float sweep = -Mathf.Cos(flapPhase) * 18f * flapSpread;
+        return Quaternion.AngleAxis(-side * sweep, Vector3.up) * Quaternion.AngleAxis(side * lift, Vector3.forward);
     }
 
     private void SetLeftHandPose(Quaternion pose)
@@ -674,6 +741,8 @@ public class PlayerController : MonoBehaviour
 
     public void ResetMovementState()
     {
+        if (bounce != null)
+            bounce.Settle();
         verticalVelocity = 0f;
         slipVelocity = Vector3.zero;
         activeSlipperyStick = null;
@@ -681,6 +750,7 @@ public class PlayerController : MonoBehaviour
         walkDirection = Vector3.zero;
         jumpedFromGround = false;
         jumpArmRaiseProgress = 0f;
+        flapping = false;
         jumpingWithFan = false;
         touchedFanBelow = false;
         standingOnVent = false;
