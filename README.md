@@ -159,5 +159,5 @@ All bedroom sound effects come from [pixabay.com](https://pixabay.com).
 | Deliverable | Link |
 | --- | --- |
 | Source repository | [Tiny Little Pino on GitHub](https://github.com/borared/tiny_pino) |
-| Gameplay video | [https://www.youtube.com/watch?v=teZDpx8qWY4](https://www.youtube.com/watch?v=teZDpx8qWY4) |
+| Gameplay video | [https://www.youtube.com/watch?v=Sdd-lN2TKbI](https://www.youtube.com/watch?v=Sdd-lN2TKbI) |
 | Playable build | [Google Drive](https://drive.google.com/drive/folders/136_yw8DHv8q6uCOkw6umcm1OxRdEb3Zs?usp=sharing) |
