@@ -1459,6 +1459,15 @@ MonoBehaviour:
   caption: 
   zoomTime: 0.25
   font: {fileID: 0}
+  maxViewZoom: 3
+  zoomPerNotch: 1.2
+  dragSpeed: 1
+  viewSmoothing: 14
+  showFrame: 1
+  frame: {fileID: 0}
+  frameLayer: 31
+  frameResolution: 2048
+  framePadding: 0.04
   openSFX: {fileID: 0}
   sfxVolume: 1
 --- !u!1001 &110496399
@@ -14028,7 +14037,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 6821040153429538547, guid: 311a7e530e3f3a342be1da50839be1ff, type: 3}
       propertyPath: m_Name
-      value: Cube (8)
+      value: vent_walking
       objectReference: {fileID: 0}
     - target: {fileID: 7850832178901825057, guid: 311a7e530e3f3a342be1da50839be1ff, type: 3}
       propertyPath: m_LocalScale.x
@@ -19052,7 +19061,7 @@ Transform:
   m_GameObject: {fileID: 1494712150}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -72.05, y: 14.53, z: 57.61}
+  m_LocalPosition: {x: -98.08, y: 9.35, z: 80.28}
   m_LocalScale: {x: 0.56141984, y: 0.4480509, z: 0.46690914}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -26734,6 +26743,7 @@ MonoBehaviour:
   mouseLook: {fileID: 1701416991}
   goalCollider: {fileID: 1377667008}
   menuFadeSeconds: 2
+  showCreditsRoll: 1
   nextScene: 
   fadeOutSeconds: 2.5
   fadeInSeconds: 1.5
