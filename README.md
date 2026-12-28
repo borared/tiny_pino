@@ -44,9 +44,9 @@ Tiny Little Pino is a third-person obstacle course made in Unity for the CADT mi
 
 | Member Name | Student ID / Email | Key Contributions |
 | :--- | :--- | :--- |
-| **Bora Red** | `boraofficial76@gmail.com` | • Scene design, obstacle layout<br>• Shiftlock movement & procedural limb walking animations.<br>• Static rope, climbing.<br>• Camera occlusion system with sphere-casting (`MouseLook`).<br>• Audio SFX & Background Music integration (`BackgroundMusic`). |
-| **Syna Sokunketana** | `synasokunketana@gmail.com` | • Core player physics & `PlayerController` implementation.<br>• Condition logic & UI setup and design (`StartMenu`) (`PauseMenu`) (`WinMenu`).<br>• Cardboard box placement and physics distribution. |
-| **Tep Khengmengkhim** | `khengmengkhim.tep@student.cadt.edu.kh` | • Lighting configuration, Player loses rule (`FallDeath`) and Lose Condiction logic and UI setup & design (`LoseMenu`) |
+| **Bora Red** | `boraofficial76@gmail.com` | • Scene design, obstacle layout<br>• Shiftlock movement.<br>• Camera occlusion system with sphere-casting (`MouseLook`).<br>• Audio SFX & Background Music integration (`BackgroundMusic`).<br>• Credit scene UI|
+| **Syna Sokunketana** | `synasokunketana@gmail.com` | • Core player physics & `PlayerController` implementation.<br>• Condition logic & UI setup and design (`StartMenu`) (`PauseMenu`) (`WinMenu`).<br>• Cardboard box placement and physics distribution.<br>• setting UI implementation |
+| **Tep Khengmengkhim** | `khengmengkhim.tep@student.cadt.edu.kh` | • Lighting configuration, Player loses rule (`FallDeath`), check point and Lose Condiction logic and UI setup & design (`LoseMenu`) |
 
 ---
 
