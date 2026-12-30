@@ -16,20 +16,34 @@ public class GameCreditsRoll : MonoBehaviour
     [Header("Credits Content")]
     [TextArea(12, 30)]
     public string creditsText =
-        "<size=160%><b><color=#F4FF00>TINY PINO</color></b></size>\n" +
+        "<size=160%><b><color=#F4FF00>TINY LITTLE PINO</color></b></size>\n" +
         "<size=90%>Thanks for Playing!</size>\n\n\n" +
         "<size=75%><color=#AAAAAA>CREATED BY</color></size>\n" +
-        "<b>Zinko Family</b>\n\n\n" +
-        "<size=75%><color=#AAAAAA>GAME DESIGN & LEVEL DESIGN</color></size>\n" +
-        "Zinko Family\n\n\n" +
-        "<size=75%><color=#AAAAAA>PROGRAMMING</color></size>\n" +
-        "Zinko Family\n\n\n" +
-        "<size=75%><color=#AAAAAA>3D ART & ENVIRONMENT</color></size>\n" +
-        "Zinko Family\n\n\n" +
-        "<size=75%><color=#AAAAAA>AUDIO & SOUND EFFECTS</color></size>\n" +
-        "Zinko Family\n\n\n" +
+        "<b>Team Zinko</b>\n\n\n" +
+        "<size=75%><color=#AAAAAA>WORLD BUILDING, CAMERA & AUDIO</color></size>\n" +
+        "<b>Bora Red</b>\n" +
+        "<size=75%>Kitchen & Bedroom Layouts, Obstacle Design\n" +
+        "Camera Follow & Occlusion, Rope Climbing\n" +
+        "SFX, BGM & UI Objectives</size>\n\n\n" +
+        "<size=75%><color=#AAAAAA>CHARACTER, OBJECT PHYSICS & UI</color></size>\n" +
+        "<b>Syna Sokunketana</b>\n" +
+        "<size=75%>Player Movement & Core Physics\n" +
+        "Pickup, Throw & Pull Mechanics, Box Physics\n" +
+        "Start, Pause & Win Menus</size>\n\n\n" +
+        "<size=75%><color=#AAAAAA>CHECKPOINTS, LIGHTING & LOSE FLOW</color></size>\n" +
+        "<b>Tep Khengmengkhim</b>\n" +
+        "<size=75%>Checkpoint & Respawn System\n" +
+        "Scene Lighting, Fall Detection & Lose Menu</size>\n\n\n" +
+        "<size=75%><color=#AAAAAA>LECTURED BY</color></size>\n" +
+        "Dr. Va Hongly\n" +
+        "Ms. Lim Chanvina\n\n\n" +
+        "<size=75%><color=#AAAAAA>3D ASSET CREDITS</color></size>\n" +
+        "<size=80%>Poly by Google  ·  Kenney  ·  Quaternius\n" +
+        "J-Toastie  ·  Jarlan Perez  ·  Isa Lousberg\n" +
+        "Zsky  ·  Don Carson  ·  jeremy\n" +
+        "Kavan Bahrami  ·  Damori</size>\n\n\n" +
         "<size=75%><color=#AAAAAA>SPECIAL THANKS</color></size>\n" +
-        "Everyone who played and tested Tiny Pino!\n\n\n\n" +
+        "Everyone who played and tested Tiny Little Pino!\n\n\n\n" +
         "<size=110%><b><color=#F4FF00>THE END</color></b></size>";
 
     [Header("Scroll Settings")]
