@@ -108,3 +108,10 @@ InitTestScene*.unity*
 
 GDD_Sections_5-8_Revised.docx
 GDD.md
+
+# Word lock files
+~$*
+
+# Scenes Unity saves after a crash
+/[Aa]ssets/_Recovery/
+/[Aa]ssets/_Recovery.meta

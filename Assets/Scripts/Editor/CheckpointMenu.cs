@@ -8,7 +8,7 @@ using UnityEngine;
 /// </summary>
 public static class CheckpointMenu
 {
-    private const string PrefabPath = "Assets/Prefabs/Checkpoint.prefab";
+    private const string PrefabPath = "Assets/Prefabs/Checkpoint/Checkpoint.prefab";
 
     [MenuItem("GameObject/Tiny Pino/Checkpoint", false, 11)]
     private static void CreateCheckpoint(MenuCommand command)
