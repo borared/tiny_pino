@@ -38,9 +38,15 @@ Checkpoints save your progress. If Pino falls, choose **Try Again** to go back t
 
 ## Play the Windows or macOS build
 
-1. Download the ZIP from the [Google Drive](https://drive.google.com/drive/folders/136_yw8DHv8q6uCOkw6umcm1OxRdEb3Zs?usp=sharing) folder.
-2. Extract the whole archive into a folder. Keep the executable, its `_Data` folder and the other build files together.
-3. Open the game's `.exe` and select **Start Game**.
+The latest builds are in this repository's [Builds](Builds) folder.
+
+1. On the [repository page](https://github.com/borared/tiny_pino), select **Code**, then **Download ZIP**.
+2. Extract the whole archive.
+3. Open the game for your system, then select **Start Game**.
+   - **Windows.** Open `Builds/Windows/Tiny Little Pino.exe`. Keep it in the same folder as `Tiny Little Pino_Data` and the other build files.
+   - **macOS 12 or later.** Open `Builds/macOS/Tiny Little Pino.app`. It runs on Intel and Apple Silicon Macs. If macOS blocks the app, go to **System Settings > Privacy & Security** and select **Open Anyway**.
+
+There is also a copy of the game on [Google Drive](https://drive.google.com/drive/folders/136_yw8DHv8q6uCOkw6umcm1OxRdEb3Zs?usp=sharing).
 
 ## Open the project in Unity
 
@@ -71,7 +77,7 @@ The roles below follow the final project proposal.
 
 ### 3D models (poly.pizza)
 
-All 3D models were downloaded from [poly.pizza](https://poly.pizza). The creator and model ID are kept in each imported folder name under [Assets/Resources](Assets/Resources) and [Assets/Models](Assets/Models).
+All 3D models were downloaded from [poly.pizza](https://poly.pizza). The creator and model ID are kept in each imported folder name under [Assets/ThirdParty/Models](Assets/ThirdParty/Models).
 
 | Model | Creator | Source |
 | --- | --- | --- |
@@ -160,4 +166,4 @@ All bedroom sound effects come from [pixabay.com](https://pixabay.com).
 | --- | --- |
 | Source repository | [Tiny Little Pino on GitHub](https://github.com/borared/tiny_pino) |
 | Gameplay video | [https://www.youtube.com/watch?v=Sdd-lN2TKbI](https://www.youtube.com/watch?v=Sdd-lN2TKbI) |
-| Playable build | [Google Drive](https://drive.google.com/drive/folders/136_yw8DHv8q6uCOkw6umcm1OxRdEb3Zs?usp=sharing) |
+| Playable build | [Windows](Builds/Windows), [macOS](Builds/macOS), [Google Drive](https://drive.google.com/drive/folders/136_yw8DHv8q6uCOkw6umcm1OxRdEb3Zs?usp=sharing) |
